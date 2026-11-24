@@ -2,7 +2,7 @@
 using namespace std;
 
 template <typename T>
-tuple<T, int, vector<int>> blossom(int n, const vector<vector<T>> &adj_matrix) {
+tuple<T, int, vector<int>> blossom(int n, const vector<vector<T>> &adj_matrix, int k = INT_MAX) {
     T w_max = 0;
     vector<vector<T>> w(2 * n + 2, vector<T>(2 * n + 2));
     vector<vector<int>> start(2 * n + 2, vector<int>(n + 1));
@@ -224,7 +224,7 @@ tuple<T, int, vector<int>> blossom(int n, const vector<vector<T>> &adj_matrix) {
         }
     };
     int matches = 0;
-    while (augmenting_path()) matches++;
+    while (matches < k && augmenting_path()) matches++;
     match.resize(n + 1);
 
     T weight = 0;

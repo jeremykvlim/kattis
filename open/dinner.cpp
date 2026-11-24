@@ -5,45 +5,38 @@ int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
 
-    int n, m;
-    cin >> n >> m;
+    int n, c;
+    cin >> n >> c;
 
-    vector<vector<int>> adj_matrix(n + 1, vector<int>(n + 1, 2008));
-    while (m--) {
+    vector<vector<pair<int, int>>> adj_list(60);
+    while (c--) {
         int a, b, y;
         cin >> a >> b >> y;
 
-        adj_matrix[a][b] = adj_matrix[b][a] = y;
+        adj_list[y - 1948].emplace_back(a - 1, b - 1);
     }
 
-    vector<int> group1, group2;
-    auto dfs = [&](auto &&self, int y, int v = 1) {
-        if (group1.size() > (2 * n) / 3 || group2.size() > (2 * n) / 3) return;
+    vector<int> degree(n, 0);
+    for (int y = 1949; y <= 2008; y++) {
+        for (auto [a, b] : adj_list[y - 1949]) {
+            degree[a]++;
+            degree[b]++;
+        }
 
-        if (v > n) {
+        vector<int> count(n, 0);
+        for (int d : degree) count[d]++;
+
+        vector<int> d;
+        for (int i = n - 1; ~i; i--)
+            while (count[i]--) d.emplace_back(i);
+
+        int i = n - 1, total = accumulate(d.begin(), d.end(), 0), sum = total;
+        for (; d[i] < i; i--) sum -= d[i];
+        if (2 * sum != i * (i + 1) + total) continue;
+        if (((n - 1) / 3 <= i && i < 2 * n / 3) || (i == 2 * n / 3 && d[i] == i)) {
             cout << y;
             exit(0);
         }
-
-        auto check = [&](vector<int> group, bool first = true) {
-            for (int u : group)
-                if (first == (adj_matrix[v][u] >= y)) return false;
-            return true;
-        };
-
-        if (check(group1)) {
-            group1.emplace_back(v);
-            self(self, y, v + 1);
-            group1.pop_back();
-        }
-
-        if (check(group2, false)) {
-            group2.emplace_back(v);
-            self(self, y, v + 1);
-            group2.pop_back();
-        }
-    };
-
-    for (int y = 1948; y <= 2008; y++) dfs(dfs, y);
+    }
     cout << "Impossible";
 }
