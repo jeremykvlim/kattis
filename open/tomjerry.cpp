@@ -381,7 +381,7 @@ struct MontgomeryModInt {
     }
 
     static bool ntt_viable(int n) {
-        return prime_mod && !(n & (n - 1)) && __lg(n) <= p2;
+        return prime_mod && has_single_bit((unsigned) n) && __lg(n) <= p2;
     }
 
     inline auto & operator+=(const MontgomeryModInt &v) {
