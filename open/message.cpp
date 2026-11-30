@@ -630,9 +630,7 @@ vector<vector<int>> kmp_automaton(string s) {
     s += '{';
     vector<vector<int>> fsm(s.size(), vector<int>(26, 0));
     for (int i = 0; i < s.size(); i++)
-        for (int c = 0; c < 26; c++)
-            fsm[i][c] = (i && 'a' + c != s[i]) ? fsm[pi[i - 1]][c] : i + ('a' + c == s[i]);
-
+        for (int c = 0; c < 26; c++) fsm[i][c] = (i && 'a' + c != s[i]) ? fsm[pi[i - 1]][c] : i + ('a' + c == s[i]);
     return fsm;
 }
 

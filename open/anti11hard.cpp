@@ -478,6 +478,86 @@ struct MontgomeryModInt {
 constexpr int MOD = 1e9 + 7;
 using modint = MontgomeryModInt<MOD>;
 
+template <typename T>
+vector<T> berlekamp_massey(const vector<T> &S) {
+    vector<T> B{-1}, C{-1};
+    T b = 1;
+    for (int n = 1; n <= S.size(); n++) {
+        int l = C.size();
+        T d = 0;
+        for (int i = 0; i < l; i++) d += C[i] * S[n - l + i];
+        B.emplace_back(0);
+        if (!d) continue;
+
+        int m = B.size();
+        T f = d / b;
+        if (l < m) {
+            auto temp = C;
+            C.insert(C.begin(), m - l, 0);
+            for (int i = 0; i < m; i++) C[m - 1 - i] -= f * B[m - 1 - i];
+            B = temp;
+            b = d;
+        } else
+            for (int i = 0; i < m; i++) C[l - 1 - i] -= f * B[m - 1 - i];
+    }
+    C.pop_back();
+    reverse(C.begin(), C.end());
+    return C;
+}
+
+template <typename T>
+T kitamasa(const vector<T> &c, const vector<T> &a, long long k) {
+    int n = a.size();
+
+    auto mul = [&](const vector<T> &x, const vector<T> &y) {
+        vector<T> z(2 * n + 1, 0);
+        for (int i = 0; i <= n; i++)
+            if (x[i])
+                for (int j = 0; j <= n; j++) z[i + j] += x[i] * y[j];
+
+        for (int i = 2 * n; i > n; i--)
+            if (z[i])
+                for (int j = 0; j < n; j++) z[i - j - 1] += z[i] * c[j];
+
+        z.resize(n + 1);
+        return z;
+    };
+
+    vector<T> base(n + 1, 0);
+    base[1] = 1;
+    auto pow = [&](vector<T> base, long long exponent) {
+        vector<T> value(n + 1);
+        value[0] = 1;
+        while (exponent) {
+            if (exponent & 1) value = mul(value, base);
+            base = mul(base, base);
+            exponent >>= 1;
+        }
+        return value;
+    };
+    auto value = pow(base, k + 1);
+
+    T kth = 0;
+    for (int i = 0; i < n; i++) kth += value[i + 1] * a[i];
+    return kth;
+}
+
+vector<vector<int>> kmp_automaton(string s) {
+    vector<int> pi(s.size());
+    for (int i = 1; i < s.size(); i++) {
+        int j = pi[i - 1];
+        while (j && s[i] != s[j]) j = pi[j - 1];
+        if (s[i] == s[j]) j++;
+        pi[i] = j;
+    }
+
+    s += '{';
+    vector<vector<int>> fsm(s.size(), vector<int>(2, 0));
+    for (int i = 0; i < s.size(); i++)
+        for (int b = 0; b < 2; b++) fsm[i][b] = (i && '0' + b != s[i]) ? fsm[pi[i - 1]][b] : i + ('0' + b == s[i]);
+    return fsm;
+}
+
 int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
@@ -487,39 +567,33 @@ int main() {
 
     while (t--) {
         int n;
-        string anti;
-        cin >> n >> anti;
+        string b;
+        cin >> n >> b;
 
-        vector<vector<int>> len(anti.size(), vector<int>(2, 0));
-        auto prepare = [&](int i, char c) {
-            auto s = anti.substr(0, i) + c;
+        int m = b.size();
+        auto fsm = kmp_automaton(b);
 
-            for (int k = 0; k < s.size(); k++) {
-                auto suff = s.substr(k);
-                if (suff == anti.substr(0, suff.size())) {
-                    len[i][c - '0'] = s.size() - k;
-                    break;
-                }
-            }
-        };
-
-        for (int i = 0; i < anti.size(); i++) {
-            prepare(i, '0');
-            prepare(i, '1');
+        vector<modint> dp(m), temp(m), a{1};
+        dp[0] = 1;
+        while (a.size() < 2 * m) {
+            fill(temp.begin(), temp.end(), (modint) 0);
+            for (int i = 0; i < m; i++)
+                if (dp[i])
+                    for (int c = 0; c < 2; c++) {
+                        int j = fsm[i][c];
+                        if (j < m) temp[j] += dp[i];
+                    }
+            dp = temp;
+            a.emplace_back(accumulate(dp.begin(), dp.end(), (modint) 0));
         }
 
-        vector<vector<modint>> dp(n, vector<modint>(anti.size(), 0));
-        auto count = [&](auto &&self, int i = 0, int j = 0) -> modint {
-            if (i == n) return 1;
-            if (dp[i][j]) return dp[i][j];
+        if (n < a.size()) {
+            cout << a[n] << "\n";
+            continue;
+        }
 
-            modint c = 0;
-            for (int k : len[j])
-                if (k != anti.size()) c += self(self, i + 1, k);
-
-            return dp[i][j] = c;
-        };
-
-        cout << count(count) << "\n";
+        auto c = berlekamp_massey(a);
+        a.resize(c.size());
+        cout << kitamasa(c, a, n) << "\n";
     }
 }
