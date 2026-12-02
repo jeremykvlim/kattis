@@ -33,12 +33,6 @@ vector<T> OR_convolve(const vector<T> &a, const vector<T> &b, size_t truncate = 
     fzt_a.resize(n);
     copy_n(a.begin(), da, fzt_a.begin());
     fill(fzt_a.begin() + da, fzt_a.end(), T{});
-
-    if (a != b) {
-        fzt_b.resize(n);
-        copy_n(b.begin(), db, fzt_b.begin());
-        fill(fzt_b.begin() + db, fzt_b.end(), T{});
-    }
     subset_zeta_transform(n, fzt_a);
 
     if (a == b)

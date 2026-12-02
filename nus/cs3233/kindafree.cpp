@@ -23,9 +23,9 @@ struct RURQSegmentTree {
         }
 
         auto & operator+=(const int &v) {
-            for (int j : indices[v]) {
-                sum += sgn[j] * delta[j];
-                sgn[j] *= -1;
+            for (int b : indices[v]) {
+                sum += sgn[b] * delta[b];
+                sgn[b] *= -1;
             }
 
             return *this;
