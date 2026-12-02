@@ -41,30 +41,29 @@ struct Scanner {
             if (neg) v = -v;
             return true;
         } else if constexpr (is_floating_point_v<T>) {
-            bool neg = false;
-            if (buf[pos] == '+' || buf[pos] == '-') {
-                neg = buf[pos] == '-';
-                if (++pos == len && !reload()) return false;
+            int start = pos;
+            for (; buf[pos] && buf[pos] != ' ' && buf[pos] != '\n' && buf[pos] != '\r' && buf[pos] != '\t'; pos++);
+
+            if (pos == len && len == size) {
+                int rem = len - start;
+                if (rem == size) return false;
+
+                memmove(buf.data(), buf.data() + start, rem);
+                len = rem + fread(buf.data() + rem, 1, size - rem, stdin);
+                buf[len] = 0;
+
+                start = 0;
+                pos = rem;
+                for (; buf[pos] && buf[pos] != ' ' && buf[pos] != '\n' && buf[pos] != '\r' && buf[pos] != '\t'; pos++);
+
+                if (pos == size) return false;
             }
 
-            v = 0;
-            for (;;) {
-                for (; '0' <= buf[pos] && buf[pos] <= '9'; pos++) v = v * 10 + (buf[pos] - '0');
-                if (pos < len || !reload()) break;
-            }
-            if (buf[pos] == '.') {
-                if (++pos == len) reload();
-                T place = 1;
-                for (;;) {
-                    for (; '0' <= buf[pos] && buf[pos] <= '9'; pos++) {
-                        place *= (T) 0.1;
-                        v += (buf[pos] - '0') * place;
-                    }
-                    if (pos < len || !reload()) break;
-                }
-            }
-            if (neg) v = -v;
-            return true;
+            auto first = buf.data() + start, last = buf.data() + pos;
+            if (first != last && *first == '+') first++;
+
+            auto [ptr, ec] = from_chars(first, last, v);
+            return ec == errc{} && ptr == last;
         } else if constexpr (is_same_v<T, char>) {
             v = buf[pos++];
             return true;
