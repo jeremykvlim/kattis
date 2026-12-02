@@ -479,207 +479,25 @@ constexpr int MOD = 1e9 + 7;
 using modint = MontgomeryModInt<MOD>;
 
 template <typename T>
-array<T, 3> extended_gcd(const T &a, const T &b) {
-    if (b == (T) 0) return {a, (T) 1, (T) 0};
+struct FenwickTree {
+    vector<T> BIT;
 
-    T q = a / b, r = a - q * b;
-    auto [g, s, t] = extended_gcd(b, r);
-    return {g, t, s - t * q};
-}
-
-template <typename T>
-pair<T, T> chinese_remainder_theorem(T a, T n, T b, T m) {
-    T g = __gcd(m, n);
-    if ((b - a) % g) return {0, -1};
-
-    T n0 = n / g, m0 = m / g, lcm = n0 * m;
-    auto [_, x, y] = extended_gcd(n0, m0);
-    T r = ((__int128) n * (((__int128) ((b - a) / g) * x % m0 + m0) % m0) + a) % lcm;
-    if (r < 0) r += lcm;
-    return {r, lcm};
-}
-
-template <typename T, typename R>
-void cooley_tukey(int n, vector<T> &v, R root) {
-    static vector<int> rev;
-    static vector<T> twiddles;
-
-    if (rev.size() != n) {
-        rev.resize(n);
-        for (int i = 0; i < n; i++) rev[i] = (rev[i >> 1] | (i & 1) << __lg(n)) >> 1;
+    void update(int i, T v) {
+        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
     }
 
-    if (twiddles.size() < n) {
-        int m = max(2, (int) twiddles.size());
-        twiddles.resize(n, 1);
-
-        for (int k = m; k < n; k <<= 1) {
-            T w = root(k);
-            for (int i = k; i < k << 1; i++) twiddles[i] = i & 1 ? twiddles[i >> 1] * w : twiddles[i >> 1];
-        }
+    T pref_sum(int i) {
+        T sum = 0;
+        for (; i; i &= i - 1) sum += BIT[i];
+        return sum;
     }
 
-    for (int i = 0; i < n; i++)
-        if (i < rev[i]) swap(v[i], v[rev[i]]);
-
-    for (int k = 1; k < n; k <<= 1)
-        for (int i = 0; i < n; i += k << 1)
-            for (int j = 0; j < k; j++) {
-                T t = v[i + j + k] * twiddles[j + k];
-                v[i + j + k] = v[i + j] - t;
-                v[i + j] += t;
-            }
-}
-
-template <typename M>
-void ntt(int n, vector<M> &f) {
-    cooley_tukey(n, f, [](int k) { return M::pow(M::primitive_root(), (M::mod() - 1) / (k << 1)); });
-}
-
-template <typename M>
-void intt(int n, vector<M> &f) {
-    ntt(n, f);
-    auto n_inv = M::inv(n);
-    for (auto &v : f) v *= n_inv;
-    reverse(f.begin() + 1, f.end());
-}
-
-template <typename T>
-vector<T> convolve(const vector<T> &a, const vector<T> &b, size_t truncate = INT_MAX) {
-    auto m = min(a.size() + b.size() - 1, truncate), da = min(a.size(), m), db = min(b.size(), m), n = bit_ceil(da + db - 1);
-    if (n <= 256 || min(da, db) <= __lg(n)) {
-        static vector<modint> x, y;
-        x.resize(da);
-        y.resize(db);
-        copy_n(a.begin(), da, x.begin());
-        copy_n(b.begin(), db, y.begin());
-
-        vector<T> z(m);
-        for (int i = 0; i < m; i++) {
-            int l = max(0, i - (int) db + 1), r = min(i, (int) da - 1) + 1;
-            z[i] = inner_product(x.begin() + l, x.begin() + r, make_reverse_iterator(y.begin() + (i - l + 1)), (modint) 0).recover();
-        }
-        return z;
+    T range_sum_query(int l, int r) {
+        if (l >= r) return 0;
+        return pref_sum(r) - pref_sum(l);
     }
 
-    if (!modint::ntt_viable(n)) {
-        constexpr long long ntt_mod1 = 39582418599937, ntt_mod2 = 79164837199873;
-        using ntt_modint1 = MontgomeryModInt<ntt_mod1>;
-        using ntt_modint2 = MontgomeryModInt<ntt_mod2>;
-
-        static vector<ntt_modint1> f_a1, f_b1;
-        static vector<ntt_modint2> f_a2, f_b2;
-        f_a1.resize(n);
-        f_b1.resize(n);
-        f_a2.resize(n);
-        f_b2.resize(n);
-        copy_n(a.begin(), da, f_a1.begin());
-        copy_n(a.begin(), da, f_a2.begin());
-        copy_n(b.begin(), db, f_b1.begin());
-        copy_n(b.begin(), db, f_b2.begin());
-        fill(f_a1.begin() + da, f_a1.end(), ntt_modint1());
-        fill(f_a2.begin() + da, f_a2.end(), ntt_modint2());
-        fill(f_b1.begin() + db, f_b1.end(), ntt_modint1());
-        fill(f_b2.begin() + db, f_b2.end(), ntt_modint2());
-        ntt(n, f_a1);
-        ntt(n, f_b1);
-        ntt(n, f_a2);
-        ntt(n, f_b2);
-
-        for (int i = 0; i < n; i++) {
-            f_a1[i] *= f_b1[i];
-            f_a2[i] *= f_b2[i];
-        }
-
-        intt(n, f_a1);
-        intt(n, f_a2);
-
-        vector<T> c(m);
-        for (int i = 0; i < m; i++) c[i] = modint{(modint::T) (chinese_remainder_theorem<__int128>(f_a1[i](), ntt_mod1, f_a2[i](), ntt_mod2).first % MOD)}.recover();
-        return c;
-    }
-
-    static vector<modint> f_a, f_b;
-    f_a.resize(n);
-    copy_n(a.begin(), da, f_a.begin());
-    fill(f_a.begin() + da, f_a.end(), 0);
-    ntt(n, f_a);
-
-    if (a == b)
-        for (int i = 0; i < n; i++) f_a[i] *= f_a[i];
-    else {
-        f_b.resize(n);
-        copy_n(b.begin(), db, f_b.begin());
-        fill(f_b.begin() + db, f_b.end(), 0);
-        ntt(n, f_b);
-        for (int i = 0; i < n; i++) f_a[i] *= f_b[i];
-    }
-
-    intt(n, f_a);
-
-    vector<T> c(m);
-    for (int i = 0; i < m; i++) c[i] = f_a[i].recover();
-    return c;
-}
-
-struct PURQSegmentTree {
-    struct Monoid {
-        vector<modint> poly;
-
-        Monoid() : poly{1} {}
-
-        auto & operator=(const int &v) {
-            poly = {1, v};
-            return *this;
-        }
-
-        auto & operator+=(const Monoid &monoid) {
-            if (monoid.poly.size() == 1) return *this;
-            if (poly.size() == 1) return *this = monoid;
-
-            poly = convolve(poly, monoid.poly, 101);
-            return *this;
-        }
-
-        friend auto operator+(Monoid ml, const Monoid &mr) {
-            ml += mr;
-            return ml;
-        }
-    };
-
-    int n;
-    vector<Monoid> ST;
-
-    void pull(int i) {
-        ST[i] = ST[i << 1] + ST[i << 1 | 1];
-    }
-
-    void build() {
-        for (int i = n - 1; i; i--) pull(i);
-    }
-
-    void point_update(int i, const int &v) {
-        for (ST[i += n] = v; i > 1; i >>= 1) pull(i >> 1);
-    }
-
-    Monoid range_query(int l, int r) {
-        Monoid ml, mr;
-        for (l += n, r += n; l < r; l >>= 1, r >>= 1) {
-            if (l & 1) ml = ml + ST[l++];
-            if (r & 1) mr = ST[--r] + mr;
-        }
-
-        return ml + mr;
-    }
-
-    auto & operator[](int i) {
-        return ST[i];
-    }
-
-    PURQSegmentTree(int n, const vector<int> &a) : n(n), ST(2 * n) {
-        for (int i = 0; i < a.size(); i++) ST[i + n] = a[i];
-        build();
-    }
+    FenwickTree(int n) : BIT(n, 0) {}
 };
 
 int main() {
@@ -689,15 +507,23 @@ int main() {
     int n, c, T;
     cin >> n >> c >> T;
 
-    vector<int> ranges(n);
-    for (int &range : ranges) {
+    vector<vector<modint>> pows(c + 1, vector<modint>(100));
+    for (int p = 1; p <= c; p++) {
+        pows[p][0] = 1;
+        for (int i = 1; i <= 100; i++) pows[p][i] = pows[p][i - 1] * p;
+    }
+
+    vector<int> ranges(n + 1);
+    vector<FenwickTree<modint>> fws(101, FenwickTree<modint>(n + 1));
+    for (int p = 1; p <= n; p++) {
         int l, h;
         cin >> l >> h;
 
-        range = h - l + 1;
+        ranges[p] = h - l + 1;
+        for (int i = 1; i <= 100; i++) fws[i].update(p, pows[ranges[p]][i]);
     }
-    PURQSegmentTree st(n, ranges);
 
+    vector<modint> sums(101), dp(101);
     while (T--) {
         int q;
         cin >> q;
@@ -705,12 +531,25 @@ int main() {
         if (!q) {
             int a, b, k;
             cin >> a >> b >> k;
-            cout << st.range_query(a - 1, b).poly[k] << "\n";
+
+            for (int i = 1; i <= k; i++) {
+                sums[i] = fws[i].range_sum_query(a - 1, b);
+                if (!(i & 1)) sums[i] *= -1;
+            }
+
+            dp[0] = 1;
+            for (int i = 1; i <= k; i++) {
+                modint total = 0;
+                for (int j = 1; j <= i; j++) total += sums[j] * dp[i - j];
+                dp[i] = total / i;
+            }
+            cout << dp[k] << "\n";
         } else {
             int p, s, t;
             cin >> p >> s >> t;
 
-            st.point_update(p - 1, t - s + 1);
+            for (int i = 1; i <= 100; i++) fws[i].update(p, pows[t - s + 1][i] - pows[ranges[p]][i]);
+            ranges[p] = t - s + 1;
         }
     }
 }

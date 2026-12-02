@@ -62,7 +62,7 @@ int main() {
     for (auto &qj : q) cin >> qj;
 
     int size = 1 << 11;
-    vector<complex<double>> roots(size), F_t(size, 1), F_row(size);
+    vector<complex<double>> roots(size), F_t(size, {1, 0}), F_row(size);
     for (int i = 0; i < size; i++) roots[i] = polar(1., -2 * M_PI * i / size);
     for (auto pi : p) {
         fill(F_row.begin(), F_row.end(), 1);
@@ -91,7 +91,9 @@ int main() {
         ifft(size, f_s);
         ifft(size, f_t_not_s);
 
-        for (int i = 0; i <= s; i++) cout << fixed << setprecision(6) << (!(0 <= t - i && t - i <= m * n - s) ? 0 : f_s[i % size].real() * f_t_not_s[(t - i) % size].real() / f_t[t % size].real()) << " ";
+        for (int i = 0; i <= s; i++)
+            if (0 <= t - i && t - i <= m * n - s) cout << fixed << setprecision(6) << f_s[i % size].real() * f_t_not_s[(t - i) % size].real() / f_t[t % size].real() << " ";
+            else cout << "0 ";
         cout << "\n";
     }
 }
