@@ -478,6 +478,56 @@ struct MontgomeryModInt {
 constexpr int MOD = 1e9 + 7;
 using modint = MontgomeryModInt<MOD>;
 
+template <typename T>
+void divisor_zeta_transform(vector<T> &a, const vector<int> &primes) {
+    for (int n = a.size() - 1; int p : primes) {
+        if (p > n) break;
+        for (int i = 1; i <= n / p; i++) a[i * p] += a[i];
+    }
+}
+
+template <typename T>
+void divisor_mobius_transform(vector<T> &a, const vector<int> &primes) {
+    for (int n = a.size() - 1; int p : primes) {
+        if (p > n) break;
+        for (int i = n / p; i > 0; i--) a[i * p] -= a[i];
+    }
+}
+
+template <typename T>
+vector<T> lcm_convolve(const vector<T> &a, const vector<T> &b, const vector<int> &primes) {
+    int n = a.size() - 1;
+    vector<int> indices_a, indices_b;
+    for (int i = 1; i <= n; i++) {
+        if (a[i]) indices_a.emplace_back(i);
+        if (b[i]) indices_b.emplace_back(i);
+    }
+
+    if ((long long) indices_a.size() * indices_b.size() <= n) {
+        vector<T> c(n + 1, 0);
+        for (int i : indices_a)
+            for (int j : indices_b) {
+                long long k = lcm(i, j);
+                if (k <= n) c[k] += a[i] * b[j];
+            }
+        return c;
+    }
+
+    static vector<T> transformed_a, transformed_b;
+    transformed_a = a;
+    divisor_zeta_transform(transformed_a, primes);
+
+    if (a == b)
+        for (int i = 1; i <= n; i++) transformed_a[i] *= transformed_a[i];
+    else {
+        transformed_b = b;
+        divisor_zeta_transform(transformed_b, primes);
+        for (int i = 1; i <= n; i++) transformed_a[i] *= transformed_b[i];
+    }
+    divisor_mobius_transform(transformed_a, primes);
+    return transformed_a;
+}
+
 int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
@@ -494,10 +544,15 @@ int main() {
             int p, a;
             cin >> p >> a;
 
-            auto pp = modint::pow(p, a);
+            modint pp = 1, sum = 0;
+            for (int i = 0; i < a; i++) {
+                sum += pp;
+                pp *= p;
+            }
             n *= pp;
-            lcm_sum *= (a + 1) * pp + (pp - 1) / (p - 1);
+            lcm_sum *= lcm_convolve<modint>({0, sum, pp}, {0, a, 1}, {2})[2];
         }
+
         cout << "Case " << x << ": " << n + lcm_sum << "\n";
     }
 }

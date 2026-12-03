@@ -29,23 +29,23 @@ vector<T> OR_convolve(const vector<T> &a, const vector<T> &b, size_t truncate = 
         return c;
     }
 
-    static vector<T> fzt_a, fzt_b;
-    fzt_a.resize(n);
-    copy_n(a.begin(), da, fzt_a.begin());
-    fill(fzt_a.begin() + da, fzt_a.end(), T{});
-    subset_zeta_transform(n, fzt_a);
+    static vector<T> transformed_a, transformed_b;
+    transformed_a.resize(n);
+    copy_n(a.begin(), da, transformed_a.begin());
+    fill(transformed_a.begin() + da, transformed_a.end(), T{});
+    subset_zeta_transform(n, transformed_a);
 
     if (a == b)
-        for (int i = 0; i < n; i++) fzt_a[i] *= fzt_a[i];
+        for (int i = 0; i < n; i++) transformed_a[i] *= transformed_a[i];
     else {
-        fzt_b.resize(n);
-        copy_n(b.begin(), db, fzt_b.begin());
-        fill(fzt_b.begin() + db, fzt_b.end(), T{});
-        subset_zeta_transform(n, fzt_b);
-        for (int i = 0; i < n; i++) fzt_a[i] *= fzt_b[i];
+        transformed_b.resize(n);
+        copy_n(b.begin(), db, transformed_b.begin());
+        fill(transformed_b.begin() + db, transformed_b.end(), T{});
+        subset_zeta_transform(n, transformed_b);
+        for (int i = 0; i < n; i++) transformed_a[i] *= transformed_b[i];
     }
-    subset_mobius_transform(n, fzt_a);
-    return {fzt_a.begin(), fzt_a.begin() + m};
+    subset_mobius_transform(n, transformed_a);
+    return {transformed_a.begin(), transformed_a.begin() + m};
 }
 
 int main() {

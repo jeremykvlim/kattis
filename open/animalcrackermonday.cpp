@@ -485,6 +485,11 @@ void fast_subset_transform(int n, vector<T> &v, F &&f) {
             for (int j = 0; j < k; j++) v[i + j + k] = f(v[i + j + k], v[i + j]);
 }
 
+template <typename T>
+void subset_mobius_transform(int n, vector<T> &f) {
+    fast_subset_transform(n, f, [](T x, T y) { return x - y; });
+}
+
 int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
@@ -514,7 +519,7 @@ int main() {
             };
             dp1[mask] = dp(dp);
         }
-        fast_subset_transform(1 << 10, dp1, [](auto x, auto y) { return x - y; });
+        subset_mobius_transform(1 << 10, dp1);
 
         fill(dp2.begin(), dp2.end(), 0);
         dp2[0] = 1;

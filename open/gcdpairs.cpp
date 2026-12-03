@@ -3,21 +3,67 @@
 using namespace std;
 
 vector<int> sieve(int n) {
-    vector<int> spf(n + 1, 0), primes;
-    for (int i = 2; i <= n; i++) {
-        if (!spf[i]) {
-            spf[i] = i;
-            primes.emplace_back(i);
+    if (n < 2) return {};
+
+    int r = sqrt(n);
+    vector<int> primes{2};
+    vector<bool> composite(n / 2 + 1, false);
+    for (int o = 3; o <= r; o += 2)
+        if (!composite[o / 2]) {
+            for (auto m = (long long) o * o; m <= n; m += 2 * o) composite[m / 2] = true;
+            primes.emplace_back(o);
         }
 
-        for (int p : primes) {
-            auto j = (long long) i * p;
-            if (j > n) break;
-            spf[j] = p;
-            if (p == spf[i]) break;
-        }
+    for (int o = (r + 1) | 1; o <= n; o += 2)
+        if (!composite[o / 2]) primes.emplace_back(o);
+    return primes;
+}
+
+template <typename T>
+void multiple_zeta_transform(vector<T> &a, const vector<int> &primes) {
+    for (int n = a.size() - 1; int p : primes) {
+        if (p > n) break;
+        for (int i = n / p; i > 0; i--) a[i] += a[i * p];
     }
-    return spf;
+}
+
+template <typename T>
+void multiple_mobius_transform(vector<T> &a, const vector<int> &primes) {
+    for (int n = a.size() - 1; int p : primes) {
+        if (p > n) break;
+        for (int i = 1; i <= n / p; i++) a[i] -= a[i * p];
+    }
+}
+
+template <typename T>
+vector<T> gcd_convolve(const vector<T> &a, const vector<T> &b, const vector<int> &primes) {
+    int n = a.size() - 1;
+    vector<int> indices_a, indices_b;
+    for (int i = 1; i <= n; i++) {
+        if (a[i]) indices_a.emplace_back(i);
+        if (b[i]) indices_b.emplace_back(i);
+    }
+
+    if ((long long) indices_a.size() * indices_b.size() <= n) {
+        vector<T> c(n + 1, 0);
+        for (int i : indices_a)
+            for (int j : indices_b) c[gcd(i, j)] += a[i] * b[j];
+        return c;
+    }
+
+    static vector<T> transformed_a, transformed_b;
+    transformed_a = a;
+    multiple_zeta_transform(transformed_a, primes);
+
+    if (a == b)
+        for (int i = 1; i <= n; i++) transformed_a[i] *= transformed_a[i];
+    else {
+        transformed_b = b;
+        multiple_zeta_transform(transformed_b, primes);
+        for (int i = 1; i <= n; i++) transformed_a[i] *= transformed_b[i];
+    }
+    multiple_mobius_transform(transformed_a, primes);
+    return transformed_a;
 }
 
 int main() {
@@ -42,7 +88,7 @@ int main() {
     cin >> n;
 
     int m = 1;
-    vector<int> freq(1e6 + 1, 0);
+    vector<long long> freq(1e6 + 1, 0);
     for (int i = 0; i < n; i++) {
         unsigned long a;
         cin >> a;
@@ -60,30 +106,7 @@ int main() {
         m = max(m, g);
     }
 
-    auto spf = sieve(m);
-    auto factorize = [&](int n) {
-        vector<int> pfs;
-        while (n > 1) {
-            int pf = spf[n];
-            pfs.emplace_back(pf);
-            while (!(n % pf)) n /= pf;
-        }
-        return pfs;
-    };
-
-    vector<int> count(m + 1, 0);
-    for (int g = 2; g <= m; g++)
-        if (freq[g]) {
-            auto pfs = factorize(g);
-            vector<int> products(1 << pfs.size(), 0);
-            products[0] = 1;
-            for (int mask = 1; mask < 1 << pfs.size(); mask++) {
-                int i = countr_zero((unsigned) mask);
-                count[products[mask] = products[mask ^ (1 << i)] * pfs[i]] += (popcount((unsigned) mask) & 1 ? -1 : 1) * freq[g];
-            }
-        }
-
-    auto c = (long long) n * (n - 1) / 2;
-    for (int p = 2; p <= m; p++) c += (long long) count[p] * (abs(count[p]) - 1) / 2;
-    cout << c;
+    freq.resize(m + 1);
+    auto count = gcd_convolve(freq, freq, sieve(m));
+    cout << (count[1] - freq[1]) / 2;
 }
