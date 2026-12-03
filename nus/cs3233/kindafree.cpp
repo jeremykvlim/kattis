@@ -1,8 +1,19 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+template <typename T>
+void fast_walsh_hadamard_transform(int n, vector<T> &v) {
+    for (int k = 1; k < n; k <<= 1)
+        for (int i = 0; i < n; i += k << 1)
+            for (int j = 0; j < k; j++) {
+                T t = v[i + j + k];
+                v[i + j + k] = v[i + j] - t;
+                v[i + j] += t;
+            }
+}
+
 struct RURQSegmentTree {
-    static inline array<int, 55> delta;
+    static inline array<int, 55> masks, delta;
     static inline vector<vector<int>> indices;
 
     struct Monoid {
@@ -13,19 +24,14 @@ struct RURQSegmentTree {
 
         auto & operator=(const int &v) {
             sum = v * v;
-            array<int, 10> temp;
-            for (int b = 0; b < 10; b++) sgn[b] = temp[b] = ((v >> b) & 1) ? -1 : 1;
-
-            for (int i = 10, b1 = 0; b1 < 10; b1++)
-                for (int b2 = b1 + 1; b2 < 10; b2++) sgn[i++] = temp[b1] * temp[b2];
-
+            for (int i = 0; i < 55; i++) sgn[i] = popcount((unsigned) v & masks[i]) & 1 ? -1 : 1;
             return *this;
         }
 
         auto & operator+=(const int &v) {
-            for (int b : indices[v]) {
-                sum += sgn[b] * delta[b];
-                sgn[b] *= -1;
+            for (int i : indices[v]) {
+                sum += (long long) sgn[i] * delta[i];
+                sgn[i] = -sgn[i];
             }
 
             return *this;
@@ -114,11 +120,24 @@ struct RURQSegmentTree {
         return ST[i];
     }
 
-    RURQSegmentTree(int n, const vector<int> &a, const auto &d, const auto &ids) : n(n), h(__lg(n)), ST(2 * n), lazy(n, 0) {
+    RURQSegmentTree(int n, const vector<int> &a) : n(n), h(__lg(n)), ST(2 * n), lazy(n, 0) {
+        int m = 1 << 10;
+        vector<int> f(m);
+        for (int i = 0; i < m; i++) f[i] = i * i;
+        fast_walsh_hadamard_transform(m, f);
+
+        indices.assign(m, {});
+        for (int mask = 1, i = 0; mask < m; mask++)
+            if (f[mask]) {
+                masks[i] = mask;
+                delta[i] = -f[mask] / (m / 2);
+                for (int v = 0; v < m; v++)
+                    if (popcount((unsigned) v & mask) & 1) indices[v].emplace_back(i);
+                i++;
+            }
+
         for (int i = 0; i < a.size(); i++) ST[i + n] = a[i];
         build();
-        delta = d;
-        indices = ids;
     }
 };
 
@@ -132,24 +151,7 @@ int main() {
     vector<int> a(n);
     for (int &ai : a) cin >> ai;
 
-    array<int, 55> delta;
-    vector<vector<int>> indices(1 << 10);
-    for (int b = 0; b < 10; b++) delta[b] = ((1 << 10) - 1) * (1 << b);
-    for (int i = 10, b1 = 0; b1 < 10; b1++)
-        for (int b2 = b1 + 1; b2 < 10; b2++) delta[i++] = -(1 << b1) * (1 << b2);
-
-    for (int mask = 0; mask < 1 << 10; mask++) {
-        for (int b = 0; b < 10; b++)
-            if ((mask >> b) & 1) indices[mask].emplace_back(b);
-
-        for (int i = 10, b1 = 0; b1 < 10; b1++)
-            for (int b2 = b1 + 1; b2 < 10; b2++) {
-                if (((mask >> b1) & 1) != ((mask >> b2) & 1)) indices[mask].emplace_back(i);
-                i++;
-            }
-    }
-
-    RURQSegmentTree st(bit_ceil((unsigned) n), a, delta, indices);
+    RURQSegmentTree st(bit_ceil((unsigned) n), a);
     while (q--) {
         int type, l, r;
         cin >> type >> l >> r;

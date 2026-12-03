@@ -13,7 +13,7 @@ void fast_walsh_hadamard_transform(int n, vector<T> &v) {
 }
 
 struct PURQSegmentTree {
-    static inline vector<array<int, 64>> signs;
+    static inline vector<vector<int>> indices;
 
     struct Monoid {
         array<int, 64> count;
@@ -22,12 +22,15 @@ struct PURQSegmentTree {
         Monoid() : count{}, mask(0) {}
 
         auto & operator=(const char &c) {
-            count = signs[mask = 1 << (c - 'a')];
+            mask = 1 << (c - 'a');
+            count.fill(1);
+            for (int m : indices[mask]) count[m] = -1;
             return *this;
         }
 
         auto & operator+=(const Monoid &monoid) {
-            for (int m = 0; m < 64; m++) count[m] += monoid.count[m] * signs[mask][m];
+            for (int m = 0; m < 64; m++) count[m] += monoid.count[m];
+            for (int m : indices[mask]) count[m] -= 2 * monoid.count[m];
             mask ^= monoid.mask;
             return *this;
         }
@@ -67,8 +70,17 @@ struct PURQSegmentTree {
         return ST[i];
     }
 
-    PURQSegmentTree(int n, const string &s, const vector<array<int, 64>> &sgns) : n(n), ST(2 * n) {
-        signs = sgns;
+    PURQSegmentTree(int n, const string &s) : n(n), ST(2 * n) {
+        indices.assign(64, {});
+        vector<int> f(64);
+        for (int mask = 0; mask < 64; mask++) {
+            fill(f.begin(), f.end(), 0);
+            f[mask] = 1;
+            fast_walsh_hadamard_transform(64, f);
+            for (int m = 0; m < 64; m++)
+                if (f[m] < 0) indices[mask].emplace_back(m);
+        }
+
         for (int i = 0; i < s.size(); i++) ST[i + n] = s[i];
         build();
     }
@@ -82,15 +94,7 @@ int main() {
     int q;
     cin >> s >> q;
 
-    vector<array<int, 64>> signs(64);
-    vector<int> f(64);
-    for (int m = 0; m < 64; m++) {
-        fill(f.begin(), f.end(), 0);
-        f[m] = 1;
-        fast_walsh_hadamard_transform(64, f);
-        copy(f.begin(), f.end(), signs[m].begin());
-    }
-    PURQSegmentTree st(s.size(), s, signs);
+    PURQSegmentTree st(s.size(), s);
     while (q--) {
         int t;
         cin >> t;
