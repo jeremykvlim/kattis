@@ -58,7 +58,7 @@ int main() {
                             highest = temp[t];
                             sum = temp;
                             count = 1;
-                        } else if (fabs(highest - temp[t]) <= 1e-9) {
+                        } else if (abs(highest - temp[t]) <= 1e-9) {
                             for (int k = 0; k < n; k++) sum[k] += temp[k];
                             count++;
                         }

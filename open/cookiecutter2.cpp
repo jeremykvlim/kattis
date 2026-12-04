@@ -195,7 +195,7 @@ int main() {
             auto norm = euclidean_dist(u);
             if (!norm) return 0;
 
-            auto x = fabs(u.x) / norm, y = fabs(u.y) / norm, z = dot(a, u) / norm;
+            auto x = abs(u.x) / norm, y = abs(u.y) / norm, z = dot(a, u) / norm;
             if (u.x < 0) z += x * n;
             if (u.y < 0) z += y * n;
             if (x < y) swap(x, y);

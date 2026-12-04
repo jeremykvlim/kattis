@@ -22,7 +22,7 @@ pair<T, vector<T>> linear_program_solution(const vector<vector<T>> &A, const vec
     auto pivot = [&](int row, int col) {
         T inv = 1 / tableau[row][col];
         for (int i = 0; i < m + 2; i++)
-            if (i != row && fabs(tableau[i][col]) > 1e-8) {
+            if (i != row && abs(tableau[i][col]) > 1e-8) {
                 T temp = tableau[i][col] * inv;
                 for (int j = 0; j < n + 2; j++) tableau[i][j] -= tableau[row][j] * temp;
                 tableau[i][col] = tableau[row][col] * temp;

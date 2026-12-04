@@ -237,7 +237,7 @@ int main() {
                 }
                 if (polygon.size() < 3) continue;
 
-                auto area = 0.5 * fabs(doubled_signed_area_of_polygon(polygon));
+                auto area = 0.5 * abs(doubled_signed_area_of_polygon(polygon));
                 if (area > 0) areas.emplace_back(area);
             }
     auto total_area = (long long) (xr - xl) * (yr - yl);

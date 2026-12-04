@@ -156,13 +156,13 @@ int main() {
     even = poly_taylor_shift(even, t0, fact, fact_inv);
 
     for (int i = 2; i <= degree; i += 2)
-        if (fabs(odd[i]) > 1e-6) {
+        if (abs(odd[i]) > 1e-6) {
             cout << "0 0 0";
             exit(0);
         }
 
     for (int i = 1; i <= degree; i += 2)
-        if (fabs(even[i]) > 1e-6) {
+        if (abs(even[i]) > 1e-6) {
             cout << "0 0 0";
             exit(0);
         }

@@ -196,6 +196,6 @@ int main() {
     }
 
     double area = 0;
-    for (auto &p : polygons) area = max(area, 0.5 * fabs(doubled_signed_area_of_polygon(p)));
+    for (auto &p : polygons) area = max(area, 0.5 * abs(doubled_signed_area_of_polygon(p)));
     cout << fixed << setprecision(6) << area;
 }

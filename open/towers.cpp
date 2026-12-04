@@ -22,7 +22,7 @@ int main() {
         double exponent = 1, ratio = 1;
         for (int i = t2_end - 1; ~i; i--) {
             auto a = i < t2_end ? t2[i] : 1., b = i < t1_end ? t1[i] : 1., delta = ratio * log(b) - log(a);
-            ratio = fabs(delta) <= 1e-13 * max(fabs(ratio * log(b)), fabs(log(a))) ? 1 : exp(delta * exponent);
+            ratio = abs(delta) <= 1e-13 * max(abs(ratio * log(b)), abs(log(a))) ? 1 : exp(delta * exponent);
 
             if (ratio > 9) return 2;
             else if (ratio * 9 < 1) return 0;

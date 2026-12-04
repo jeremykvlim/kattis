@@ -24,9 +24,9 @@ vector<int> rref(Matrix<T> &matrix) {
     for (int c = 0; c < m && rank < n; c++) {
         int pivot = rank;
         for (int i = rank + 1; i < n; i++)
-            if (fabsl(matrix[i][c]) > fabsl(matrix[pivot][c])) pivot = i;
+            if (abs(matrix[i][c]) > abs(matrix[pivot][c])) pivot = i;
 
-        if (fabsl(matrix[pivot][c]) < 1e-20) continue;
+        if (abs(matrix[pivot][c]) < 1e-20) continue;
         swap(matrix[pivot], matrix[rank]);
         match[c] = rank;
 
@@ -34,7 +34,7 @@ vector<int> rref(Matrix<T> &matrix) {
         for (int j = 0; j < m; j++) matrix[rank][j] *= temp;
 
         for (int i = 0; i < n; i++)
-            if (i != rank && fabsl(matrix[i][c]) > 1e-20) {
+            if (i != rank && abs(matrix[i][c]) > 1e-20) {
                 temp = matrix[i][c];
                 for (int j = 0; j < m; j++) matrix[i][j] -= temp * matrix[rank][j];
             }
@@ -148,7 +148,7 @@ int main() {
                 __float128 sum = 0;
                 for (int col = 0; col < cols; col++) sum += c[col] * dp[i + col][v];
 
-                if (fabsl(sum - dp[i + cols][v]) > 1e-20) goto next;
+                if (abs(sum - dp[i + cols][v]) > 1e-20) goto next;
             }
         break;
         next:;

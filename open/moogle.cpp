@@ -18,7 +18,7 @@ int main() {
         for (int i = 1; i < h; i++)
             for (int j = i; j <= h; j++) {
                 auto average = (houses[j] - houses[i]) / (j - i);
-                for (int k = i + 1; k < j; k++) error[i][j] += fabs(average * (k - i) - (houses[k] - houses[i]));
+                for (int k = i + 1; k < j; k++) error[i][j] += abs(average * (k - i) - (houses[k] - houses[i]));
             }
 
         vector<vector<double>> dp(c - 1, vector<double>(h + 1, 1e20));

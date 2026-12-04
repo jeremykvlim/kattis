@@ -29,16 +29,16 @@ void rref(Matrix<T> &matrix) {
     for (int c = 0; c < m && rank < n; c++) {
         int pivot = rank;
         for (int i = rank + 1; i < n; i++)
-            if (fabs(matrix[i][c]) > fabs(matrix[pivot][c])) pivot = i;
+            if (abs(matrix[i][c]) > abs(matrix[pivot][c])) pivot = i;
 
-        if (fabs(matrix[pivot][c]) < 1e-9) continue;
+        if (abs(matrix[pivot][c]) < 1e-9) continue;
         swap(matrix[pivot], matrix[rank]);
 
         auto temp = 1 / matrix[rank][c];
         for (int j = 0; j < m; j++) matrix[rank][j] *= temp;
 
         for (int i = 0; i < n; i++)
-            if (i != rank && fabs(matrix[i][c]) > 1e-9) {
+            if (i != rank && abs(matrix[i][c]) > 1e-9) {
                 temp = matrix[i][c];
                 for (int j = 0; j < m; j++) matrix[i][j] -= temp * matrix[rank][j];
             }
@@ -88,8 +88,8 @@ int main() {
     rref(A);
     vector<double> price(A.c - 1, -1);
     for (int i = 0; i < A.r; i++) {
-        int l = find_if(A[i].begin(), A[i].end(), [](auto value) { return fabs(value) > 1e-9; }) - A[i].begin(),
-                r = find_if(A[i].rbegin() + 1, A[i].rend(), [](auto value) { return fabs(value) > 1e-9; }) - A[i].rbegin();
+        int l = find_if(A[i].begin(), A[i].end(), [](auto value) { return abs(value) > 1e-9; }) - A[i].begin(),
+                r = find_if(A[i].rbegin() + 1, A[i].rend(), [](auto value) { return abs(value) > 1e-9; }) - A[i].rbegin();
 
         if (l + 1 == A.c - r) price[l] = exp(A[i][A.c - 1]);
     }

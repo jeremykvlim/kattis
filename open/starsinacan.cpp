@@ -3,7 +3,7 @@ using namespace std;
 
 template <typename T>
 bool approximately_equal(const T &v1, const T &v2, double epsilon = 1e-5) {
-    return fabs(v1 - v2) <= epsilon;
+    return abs(v1 - v2) <= epsilon;
 }
 
 template <typename T>
@@ -563,7 +563,7 @@ int main() {
         double h = 0;
         for (int i = 0; i < n; i++) {
             projections[i] = {dot(points[i], u), dot(points[i], v)};
-            h = max(h, fabs(dot(points[a] - points[i], normal)));
+            h = max(h, abs(dot(points[a] - points[i], normal)));
         }
 
         auto r = smallest_enclosing_circle(projections).radius;

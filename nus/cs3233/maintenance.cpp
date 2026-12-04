@@ -552,8 +552,8 @@ int main() {
     modint D = 1;
     for (int i = 0, j = divs2.size() - 1; i < divs1.size() && ~j;) {
         auto d = divs1[i].first + divs2[j].first - 0.5 * logk;
-        if (diff > fabs(d)) {
-            diff = fabs(d);
+        if (diff > abs(d)) {
+            diff = abs(d);
             D = divs1[i].second * divs2[j].second;
         }
         if (d < 0) i++;

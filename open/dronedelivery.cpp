@@ -173,8 +173,8 @@ pair<vector<int>, vector<bool>> kruskal(int n, vector<array<int, 4>> edges) {
 
 template <typename T>
 vector<complex<T>> quadratic_roots(T a, T b, T c) {
-    if (fabs(a) < 1e-8 && fabs(b) < 1e-8) return {};
-    if (fabs(a) < 1e-8) return {(-c / b)};
+    if (abs(a) < 1e-8 && abs(b) < 1e-8) return {};
+    if (abs(a) < 1e-8) return {(-c / b)};
 
     complex<T> discriminant(b * b - 4 * a * c, 0);
     return {(-b + sqrt(discriminant)) / (2 * a), (-b - sqrt(discriminant)) / (2 * a)};
@@ -238,7 +238,7 @@ int kinetic_euclidean_mst(int n, const vector<array<T, 6>> &points) {
         for (int mst_edge : lct.path(u + 1, v + 1)) {
             double a = A[non_mst_edge] - A[mst_edge], b = B[non_mst_edge] - B[mst_edge], c = C[non_mst_edge] - C[mst_edge];
             for (auto root : quadratic_roots(a, b, c))
-                if (fabs(root.imag()) <= 1e-8) {
+                if (abs(root.imag()) <= 1e-8) {
                     auto t = root.real();
                     if (r + 1e-8 < t && t < edge_to_replace.first && 2 * a * t + b < 0) edge_to_replace = {t, mst_edge};
                 }

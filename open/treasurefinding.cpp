@@ -3,7 +3,7 @@ using namespace std;
 
 template <typename T>
 bool approximately_equal(const T &v1, const T &v2, double epsilon = 1e-5) {
-    return fabs(v1 - v2) <= epsilon;
+    return abs(v1 - v2) <= epsilon;
 }
 
 template <typename T>
@@ -32,7 +32,7 @@ T polyroot(const vector<T> &a, T xl = 0, T xr = 0) {
         for (; n && !sgn(a[n]); n--);
 
         T R = 0;
-        for (T ai : a) R = max(R, fabs(ai / a[n]));
+        for (T ai : a) R = max(R, abs(ai / a[n]));
         return (T) (R + 1);
     };
 
@@ -64,7 +64,7 @@ T polyroot(const vector<T> &a, T xl = 0, T xr = 0) {
         if (!sgn(df)) return x0;
 
         T step = f / df, x1 = x0 - step;
-        if (sgn(fabs(step) / (fabs(x1) + 1)) <= 0) return x1;
+        if (sgn(abs(step) / (abs(x1) + 1)) <= 0) return x1;
 
         if (x1 < xl) x1 = xl;
         else if (x1 > xr) x1 = xr;

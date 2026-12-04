@@ -153,8 +153,8 @@ T area_of_union_of_rectangles(const vector<array<T, 4>> &rectangles) {
 
 template <typename T>
 vector<complex<T>> quadratic_roots(T a, T b, T c) {
-    if (fabs(a) < 1e-8 && fabs(b) < 1e-8) return {};
-    if (fabs(a) < 1e-8) return {(-c / b)};
+    if (abs(a) < 1e-8 && abs(b) < 1e-8) return {};
+    if (abs(a) < 1e-8) return {(-c / b)};
 
     complex<T> discriminant(b * b - 4 * a * c, 0);
     return {(-b + sqrt(discriminant)) / (2 * a), (-b - sqrt(discriminant)) / (2 * a)};
@@ -201,7 +201,7 @@ int main() {
     sort(times.begin(), times.end());
     vector<double> temp;
     for (auto t : times)
-        if (temp.empty() || fabsl(t - temp.back()) > 1e-14L) temp.emplace_back(t);
+        if (temp.empty() || abs(t - temp.back()) > 1e-14L) temp.emplace_back(t);
     times = temp;
 
     auto area = [&](double t) {
@@ -224,7 +224,7 @@ int main() {
         A = min(A, a3);
         auto a = 2 * (a1 + a2 - 2 * a3), b = a2 - a1 - a, c = a1;
         for (auto r : quadratic_roots(0., 2 * a, b))
-            if (fabsl(r.imag()) <= 1e-8) {
+            if (abs(r.imag()) <= 1e-8) {
                 auto x = r.real();
                 if (0 <= x && x <= 1) A = min(A, a * x * x + b * x + c);
             }

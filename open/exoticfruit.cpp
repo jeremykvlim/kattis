@@ -3,8 +3,8 @@ using namespace std;
 
 template <typename T>
 vector<complex<T>> quadratic_roots(T a, T b, T c) {
-    if (fabs(a) < 1e-8 && fabs(b) < 1e-8) return {};
-    if (fabs(a) < 1e-8) return {(-c / b)};
+    if (abs(a) < 1e-8 && abs(b) < 1e-8) return {};
+    if (abs(a) < 1e-8) return {(-c / b)};
 
     complex<T> discriminant(b * b - 4 * a * c, 0);
     return {(-b + sqrt(discriminant)) / (2 * a), (-b - sqrt(discriminant)) / (2 * a)};
