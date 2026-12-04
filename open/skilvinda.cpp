@@ -9,12 +9,12 @@ T mul(U x, V y, T mod) {
 template <typename T, typename U>
 T pow(T base, U exponent, T mod) {
     T value = 1;
-    while (exponent) {
+    while (exponent > 1) {
         if (exponent & 1) value = mul(base, value, mod);
         base = mul(base, base, mod);
         exponent >>= 1;
     }
-    return value;
+    return mul(base, value, mod);
 }
 
 bool isprime(unsigned long long n) {
@@ -42,12 +42,12 @@ bool isprime(unsigned long long n) {
 
     auto pow = [&](auto base, auto exponent) {
         auto value = one;
-        while (exponent) {
+        while (exponent > 1) {
             if (exponent & 1) value = mul(value, base);
             base = mul(base, base);
             exponent >>= 1;
         }
-        return value;
+        return mul(value, base);
     };
 
     auto two = add(one, one);

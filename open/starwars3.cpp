@@ -22,14 +22,14 @@ T kitamasa(const vector<T> &c, const vector<T> &a, long long k) {
     vector<T> base(n + 1, 0);
     base[1] = 1;
     auto pow = [&](vector<T> base, long long exponent) {
-        vector<T> value(n + 1);
+        vector<T> value(n + 1, 0);
         value[0] = 1;
-        while (exponent) {
+        while (exponent > 1) {
             if (exponent & 1) value = mul(value, base);
             base = mul(base, base);
             exponent >>= 1;
         }
-        return value;
+        return mul(value, base);
     };
     auto value = pow(base, k + 1);
 

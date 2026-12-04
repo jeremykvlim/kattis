@@ -26,12 +26,12 @@ bool isprime(unsigned long long n) {
 
     auto pow = [&](auto base, auto exponent) {
         auto value = one;
-        while (exponent) {
+        while (exponent > 1) {
             if (exponent & 1) value = mul(value, base);
             base = mul(base, base);
             exponent >>= 1;
         }
-        return value;
+        return mul(value, base);
     };
 
     auto two = add(one, one);
@@ -240,13 +240,13 @@ struct GaussianInteger {
 
     template <typename U>
     static GaussianInteger pow(GaussianInteger base, U exponent) {
-        GaussianInteger value = 1;
-        while (exponent) {
+        GaussianInteger value{1, 0};
+        while (exponent > 1) {
             if (exponent & 1) value *= base;
             base *= base;
             exponent >>= 1;
         }
-        return value;
+        return value * base;
     }
 };
 

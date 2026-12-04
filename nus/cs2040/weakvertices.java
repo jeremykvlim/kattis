@@ -7,8 +7,7 @@ public class weakvertices {
         
         for (int n = Integer.parseInt(br.readLine()); n != -1; n = Integer.parseInt(br.readLine())) {
             var matrix = new int[n][n];
-            for (int i = 0; i < n; i++)
-                matrix[i] = Arrays.stream(br.readLine().split(" ")).mapToInt(Integer::parseInt).toArray();
+            for (int i = 0; i < n; i++) matrix[i] = Arrays.stream(br.readLine().split(" ")).mapToInt(Integer::parseInt).toArray();
 
             for (int i = 0; i < n; i++) {
                 var weak = true;

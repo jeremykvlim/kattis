@@ -26,12 +26,12 @@ bool isprime(unsigned long long n) {
 
     auto pow = [&](auto base, auto exponent) {
         auto value = one;
-        while (exponent) {
+        while (exponent > 1) {
             if (exponent & 1) value = mul(value, base);
             base = mul(base, base);
             exponent >>= 1;
         }
-        return value;
+        return mul(value, base);
     };
 
     auto two = add(one, one);
@@ -321,12 +321,12 @@ struct DynamicBarrettModInt {
     template <typename V>
     static DynamicBarrettModInt pow(DynamicBarrettModInt base, V exponent) {
         DynamicBarrettModInt v = 1;
-        while (exponent) {
+        while (exponent > 1) {
             if (exponent & 1) v *= base;
             base *= base;
             exponent >>= 1;
         }
-        return v;
+        return v * base;
     }
 
     static DynamicBarrettModInt inv(const DynamicBarrettModInt &v) {
