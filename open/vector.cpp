@@ -45,7 +45,7 @@ void rref(Matrix<T> &matrix) {
         for (int j = 0; j < m; j++) matrix[rank][j] *= temp;
 
         for (int i = 0; i < n; i++)
-            if (i != rank && abs(matrix[i][c]) > 1e-9) {
+            if (i != rank && matrix[i][c]) {
                 temp = matrix[i][c];
                 for (int j = 0; j < m; j++) matrix[i][j] -= temp * matrix[rank][j];
             }
