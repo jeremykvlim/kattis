@@ -21,8 +21,8 @@ struct Matrix {
         return C;
     }
 
-    friend auto operator*=(Matrix<T> &A, const Matrix<T> &B) {
-        return A = A * B;
+    auto & operator*=(const Matrix<T> &B) {
+        return *this = *this * B;
     }
 
     auto & operator[](int i) {
@@ -43,15 +43,13 @@ Matrix<T> I(int n) {
 
 template <typename T, typename U>
 Matrix<T> matpow(Matrix<T> A, U exponent) {
-    int n = A.r;
-    auto B = I<T>(n);
-
-    while (exponent) {
+    auto B = I<T>(A.r);
+    while (exponent > 1) {
         if (exponent & 1) B = A * B;
         A *= A;
         exponent >>= 1;
     }
-    return B;
+    return A * B;
 }
 
 int main() {

@@ -125,18 +125,18 @@ T cross(const Point<T> &a, const Point<T> &b, const Point<T> &c) {
 }
 
 template <typename T>
-struct Matrix {
+struct MinPlusMatrix {
     int r, c;
     vector<vector<T>> mat;
 
-    Matrix(int n = 0) : Matrix(n, n) {}
-    Matrix(int rows, int cols, T v = numeric_limits<T>::max() / 4) : r(rows), c(cols), mat(rows, vector<T>(cols, v)) {}
-    Matrix(const vector<vector<T>> &mat) : r(mat.size()), c(mat[0].size()), mat(mat) {}
+    MinPlusMatrix(int n = 0) : MinPlusMatrix(n, n) {}
+    MinPlusMatrix(int rows, int cols, T v = numeric_limits<T>::max() / 4) : r(rows), c(cols), mat(rows, vector<T>(cols, v)) {}
+    MinPlusMatrix(const vector<vector<T>> &mat) : r(mat.size()), c(mat[0].size()), mat(mat) {}
 
-    friend auto operator*(const Matrix<T> &A, const Matrix<T> &B) {
+    friend auto operator*(const MinPlusMatrix<T> &A, const MinPlusMatrix<T> &B) {
         int r1 = A.r, c1 = A.c, c2 = B.c;
 
-        Matrix<T> C(r1, c2);
+        MinPlusMatrix<T> C(r1, c2);
         for (int i = 0; i < r1; i++)
             for (int k = 0; k < c1; k++)
                 if (A[i][k] != numeric_limits<T>::max() / 4)
@@ -144,8 +144,8 @@ struct Matrix {
         return C;
     }
 
-    friend auto operator*=(Matrix<T> &A, const Matrix<T> &B) {
-        return A = A * B;
+    auto & operator*=(const MinPlusMatrix<T> &B) {
+        return *this = *this * B;
     }
 
     auto & operator[](int i) {
@@ -158,23 +158,21 @@ struct Matrix {
 };
 
 template <typename T>
-Matrix<T> I(int n) {
-    Matrix<T> I(n);
+MinPlusMatrix<T> I(int n) {
+    MinPlusMatrix<T> I(n);
     for (int i = 0; i < n; i++) I[i][i] = 0;
     return I;
 }
 
 template <typename T, typename U>
-Matrix<T> matpow(Matrix<T> A, U exponent) {
-    int n = A.r;
-    auto B = I<T>(n);
-
-    while (exponent) {
+MinPlusMatrix<T> matpow(MinPlusMatrix<T> A, U exponent) {
+    auto B = I<T>(A.r);
+    while (exponent > 1) {
         if (exponent & 1) B = A * B;
         A *= A;
         exponent >>= 1;
     }
-    return B;
+    return A * B;
 }
 
 int main() {
@@ -199,7 +197,7 @@ int main() {
             count[l][r - l]++;
         }
 
-    Matrix<int> dp(m);
+    MinPlusMatrix<int> dp(m);
     for (int l = 0; l < m; l++) {
         for (int r = 1, pref = 0; r < m; r++) count[l][r] = pref += count[l][r];
         for (int r = l + 1; r < m; r++) dp[l][r] = count[l][r - l];
