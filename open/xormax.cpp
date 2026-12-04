@@ -17,14 +17,14 @@ struct GaloisField2Matrix {
 template <int S>
 vector<int> rref(GaloisField2Matrix<S> &matrix) {
     int n = matrix.r, m = matrix.c, rank = 0;
-    vector<int> pivots;
+    vector<int> ranks;
     for (int c = m - 1; ~c && rank < n; c--) {
         int pivot = rank;
         for (; pivot < n && !matrix[pivot][c]; pivot++);
 
         if (pivot == n) continue;
         swap(matrix[pivot], matrix[rank]);
-        pivots.emplace_back(rank);
+        ranks.emplace_back(rank);
 
         for (int i = 0; i < n; i++)
             if (i != rank && matrix[i][c]) matrix[i] ^= matrix[rank];
@@ -32,7 +32,7 @@ vector<int> rref(GaloisField2Matrix<S> &matrix) {
         rank++;
     }
     
-    return pivots;
+    return ranks;
 }
 
 int main() {
@@ -52,6 +52,6 @@ int main() {
 
     GaloisField2Matrix<64> m(rows);
     auto xor_sum = 0ULL;
-    for (int p : rref(m)) xor_sum = max(xor_sum, xor_sum ^ m[p].to_ullong());
+    for (int rank : rref(m)) xor_sum = max(xor_sum, xor_sum ^ m[rank].to_ullong());
     cout << xor_sum;
 }

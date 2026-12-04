@@ -45,7 +45,7 @@ template <typename T, typename U>
 Matrix<T> matpow(Matrix<T> A, U exponent) {
     auto B = I<T>(A.r);
     while (exponent > 1) {
-        if (exponent & 1) B = A * B;
+        if (exponent & 1) B *= A;
         A *= A;
         exponent >>= 1;
     }
@@ -75,45 +75,31 @@ int main() {
             char _;
             cin >> _ >> x >> _ >> _ >> y >> _ >> _ >> z;
 
-            temp = I<unsigned>(33);
-            temp[x][x]--;
-            temp[y][x]++;
-            temp[z][x]++;
-
-            st.top().first *= temp;
+            auto &A = st.top().first;
+            for (int i = 0; i < A.r; i++) A[i][x] = A[i][y] + A[i][z];
         } else if (s == "addi") {
             int x, y;
             unsigned c;
             char _;
             cin >> _ >> x >> _ >> _ >> y >> _ >> c;
 
-            temp = I<unsigned>(33);
-            temp[x][x]--;
-            temp[y][x]++;
-            temp[32][x] += c;
-
-            st.top().first *= temp;
+            auto &A = st.top().first;
+            for (int i = 0; i < A.r; i++) A[i][x] = A[i][y] + A[i][32] * c;
         } else if (s == "move") {
             int x, y;
             char _;
             cin >> _ >> x >> _ >> _ >> y;
 
-            temp = I<unsigned>(33);
-            temp[x][x]--;
-            temp[y][x]++;
-
-            st.top().first *= temp;
+            auto &A = st.top().first;
+            for (int i = 0; i < A.r; i++) A[i][x] = A[i][y];
         } else if (s == "li") {
             int x;
             unsigned c;
             char _;
             cin >> _ >> x >> _ >> c;
 
-            temp = I<unsigned>(33);
-            temp[x][x]--;
-            temp[32][x] += c;
-
-            st.top().first *= temp;
+            auto &A = st.top().first;
+            for (int i = 0; i < A.r; i++) A[i][x] = A[i][32] * c;
         } else if (s == "for") {
             unsigned c;
             cin >> c;

@@ -541,7 +541,7 @@ template <typename T, typename U>
 Matrix<T> matpow(Matrix<T> A, U exponent) {
     auto B = I<T>(A.r);
     while (exponent > 1) {
-        if (exponent & 1) B = A * B;
+        if (exponent & 1) B *= A;
         A *= A;
         exponent >>= 1;
     }

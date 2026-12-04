@@ -33,23 +33,27 @@ struct DisjointSparseTable {
 };
 
 template <typename T>
-struct Matrix {
+struct MinPlusMatrix {
     int r, c;
     vector<vector<T>> mat;
 
-    Matrix(int n = 0) : Matrix(n, n) {}
-    Matrix(int rows, int cols, T v = numeric_limits<T>::max() / 4) : r(rows), c(cols), mat(rows, vector<T>(cols, v)) {}
-    Matrix(const vector<vector<T>> &mat) : r(mat.size()), c(mat[0].size()), mat(mat) {}
+    MinPlusMatrix(int n = 0) : MinPlusMatrix(n, n) {}
+    MinPlusMatrix(int rows, int cols, T v = numeric_limits<T>::max() / 4) : r(rows), c(cols), mat(rows, vector<T>(cols, v)) {}
+    MinPlusMatrix(const vector<vector<T>> &mat) : r(mat.size()), c(mat[0].size()), mat(mat) {}
 
-    friend auto operator*(const Matrix<T> &A, const Matrix<T> &B) {
+    friend auto operator*(const MinPlusMatrix<T> &A, const MinPlusMatrix<T> &B) {
         int r1 = A.r, c1 = A.c, c2 = B.c;
 
-        Matrix<T> C(r1, c2);
+        MinPlusMatrix<T> C(r1, c2);
         for (int i = 0; i < r1; i++)
             for (int k = 0; k < c1; k++)
                 if (A[i][k] != numeric_limits<T>::max() / 4)
                     for (int j = 0; j < c2; j++) C[i][j] = min(C[i][j], A[i][k] + B[k][j]);
         return C;
+    }
+
+    auto & operator*=(const MinPlusMatrix<T> &B) {
+        return *this = *this * B;
     }
 
     auto & operator[](int i) {
@@ -69,7 +73,7 @@ int main() {
     cin >> k >> n >> m >> o;
 
     int blocks = (n + k - 1) / k;
-    vector<Matrix<int>> matrices(blocks - 1, Matrix<int>(k, k));
+    vector<MinPlusMatrix<int>> matrices(blocks - 1, MinPlusMatrix<int>(k, k));
     while (m--) {
         int a, b, t;
         cin >> a >> b >> t;
@@ -78,7 +82,7 @@ int main() {
         matrices[qa][ra][rb] = min(matrices[qa][ra][rb], t);
     }
 
-    DisjointSparseTable<Matrix<int>> dst(matrices, [](const Matrix<int> &A, const Matrix<int> &B) { return A * B; });
+    DisjointSparseTable<MinPlusMatrix<int>> dst(matrices, [](const MinPlusMatrix<int> &A, const MinPlusMatrix<int> &B) { return A * B; });
     while (o--) {
         int a, b;
         cin >> a >> b;
