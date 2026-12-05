@@ -8,40 +8,49 @@ int main() {
     int n, r, c;
     cin >> n >> r >> c;
 
-    vector<vector<int>> camera(r, vector<int>(c)), brightness(r, vector<int>(c, 0));
-    vector<vector<bool>> visited(r, vector<bool>(c, true));
-    for (auto &row : camera)
-        for (auto &pixel : row) cin >> hex >> pixel;
+    vector<int> image((r + 2) * (c + 2));
+    for (int i = 1; i <= r; i++)
+        for (int j = 1; j <= c; j++) {
+            int l;
+            cin >> hex >> l;
 
-    if (n == 1) {
-        for (int i = 0; i < r; i++)
-            for (int j = 0; j < c; j++)
-                if (camera[i][j]) visited[i][j] = false;
-    } else {
-        for (int i = n / 2; i < r - n / 2; i++)
-            for (int j = n / 2; j < c - n / 2; j++) {
-                int k = max(0, i - n), l = max(0, j - n);
-                brightness[i][j] = brightness[i - 1][j] + brightness[i][j - 1] - brightness[i - 1][j - 1];
-                if (camera[i - n / 2][j - n / 2] > (brightness[i][j] - brightness[k][j] - brightness[i][l] + brightness[k][l]) * 0xFFFF / (n * n)) visited[i][j] = false;
-                if (!visited[i][j]) brightness[i][j]++;
-            }
-    }
-
-    auto dfs = [&](auto &&self, int i, int j) -> void {
-        visited[i][j] = true;
-        vector<int> dr{1, 0, -1, 0}, dc{0, 1, 0, -1};
-        for (int k = 0; k < 4; k++) {
-            int R = i + dr[k], C = j + dc[k];
-            if (0 <= R && R < r && 0 <= C && C < c && !visited[R][C]) self(self, R, C);
+            image[i * (c + 2) + j] = (l * n * n + 65534) / 65535;
         }
-    };
-    int count = 0;
-    for (int i = 0; i < r; i++)
-        for (int j = 0; j < c; j++)
-            if (!visited[i][j]) {
-                count++;
-                dfs(dfs, i, j);
-            }
 
+    for (int i = r; i; i--)
+        for (int j = c; j; j--) {
+            int k = i * (c + 2) + j;
+            image[k] -= image[k - c - 2] + image[k - 1] - image[k - c - 3];
+        }
+
+    for (int i = 1; i <= r; i++)
+        for (int j = 1; j <= c; j++) {
+            int k = i * (c + 2) + j;
+            if (i > n) image[k] += image[k - n * (c + 2)];
+            if (j > n) image[k] += image[k - n];
+            if (i > n && j > n) image[k] -= image[k - n * (c + 3)];
+        }
+
+    int count = 0;
+    queue<int> q;
+    for (int i = 1; i <= r; i++)
+        for (int j = 1; j <= c; j++) {
+            int k = i * (c + 2) + j;
+            if (image[k]) {
+                count++;
+                image[k] = 0;
+                q.emplace(k);
+                while (!q.empty()) {
+                    int v = q.front();
+                    q.pop();
+
+                    for (int u : {v - c - 2, v + c + 2, v - 1, v + 1})
+                        if (image[u]) {
+                            image[u] = 0;
+                            q.emplace(u);
+                        }
+                }
+            }
+        }
     cout << count;
 }
