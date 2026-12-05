@@ -50,7 +50,7 @@ int main() {
         int w = bit_width(n);
         if (!(w & 1) && 2 * popcount(n) == w) {
             cout << n << " ";
-            while (k-- > 1) cout << "0 ";
+            while (--k) cout << "0 ";
             cout << "\n";
             continue;
         }

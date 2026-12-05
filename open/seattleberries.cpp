@@ -16,7 +16,7 @@ int main() {
         indices[p] = i;
     }
 
-    while (m-- > 1) {
+    while (--m) {
         vector<int> lis;
         for (int _ = 0; _ < n; _++) {
             int pi;

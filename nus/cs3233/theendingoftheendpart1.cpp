@@ -161,7 +161,7 @@ int main() {
     cin >> r >> c >> prev;
 
     vector<Point<__int128>> mono;
-    while (r-- > 1) {
+    while (--r) {
         long long l;
         cin >> l;
 

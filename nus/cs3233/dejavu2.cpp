@@ -17,7 +17,7 @@ int main() {
 
     priority_queue<tuple<long long, int, int, int>> pq;
     if (k < n) pq.emplace(s - h[k - 1] + h[k], k - 1, k, n);
-    while (L-- > 1) {
+    while (--L) {
         if (pq.empty()) {
             cout << "-1\n";
             continue;
