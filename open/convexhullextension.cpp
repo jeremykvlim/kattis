@@ -133,6 +133,27 @@ array<T, 3> extended_gcd(const T &a, const T &b) {
     return {g, t, s - t * q};
 }
 
+long long floor_division_sum(long long n, int a, int c, int d) {
+    auto sum = 0LL;
+    while (n) {
+        if (a >= d) {
+            sum += (a / d) * (__int128) (n * (n - 1)) / 2;
+            a %= d;
+        }
+        if (c >= d) {
+            sum += n * (c / d);
+            c %= d;
+        }
+
+        auto y_max = a * n + c;
+        if (y_max < d) break;
+        n = y_max / d;
+        c = y_max % d;
+        swap(a, d);
+    }
+    return sum;
+}
+
 int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
@@ -140,38 +161,26 @@ int main() {
     int n;
     cin >> n;
 
-    vector<Point<int>> convex_hull(n);
-    for (auto &[x, y] : convex_hull) cin >> x >> y;
+    vector<Point<long long>> points(n);
+    for (auto &[x, y] : points) cin >> x >> y;
 
-    auto count = [&](const Point<int> &u, const Point<int> &v, const Point<int> &a, const Point<int> &b) -> long long {
-        auto w = u + v;
-        auto [g, s, t] = extended_gcd(w.x, w.y);
-        w /= g;
-
-        Point<int> p = b - a, q = a, r{-t, s};
-        if (cross(w, p) < 0) w = -w;
-        q += w;
-        if (cross(w, r) < 0) r = -r;
-        do r += w; while (cross(r - w, p) < 0);
-
-        auto c = 0LL;
-        for (;;) {
-            q -= w * ((cross(q - a, p) - 1) / cross(w, p) + 1);
-            if (q == b) return c;
-            c += max(0, min((cross(q - a, u) + 1) / cross(u, w), (cross(q - b, v) - 1) / cross(v, w)));
-            q += r;
-        }
-    };
-
-    auto points = 0LL;
+    auto count = 0LL;
     for (int i = 0; i < n; i++) {
-        auto u = convex_hull[(i + 1) % n] - convex_hull[i], v = convex_hull[(i + 3) % n] - convex_hull[(i + 2) % n];
-        auto cp = cross(u, v);
-        if (cp < 0 || !cp && abs(cross(u, convex_hull[(i + 3) % n] - convex_hull[i])) != abs(extended_gcd(u.x, u.y)[0])) {
+        auto u = points[i] - points[(i + n - 1) % n], v = points[(i + 1) % n] - points[i], w = points[(i + 2) % n] - points[(i + 1) % n];
+        auto [g, s, t] = extended_gcd(u.x, u.y);
+        auto p = ~Point{s, t};
+        if (g < 0) p = -p;
+        u /= abs(g);
+
+        auto vy = cross(u, v), wy = cross(u, w);
+        if (wy < 0 || (!wy && vy > 1)) {
             cout << "infinitely many";
             exit(0);
         }
-        if (cp) points += count(u, -v, convex_hull[(i + 1) % n], convex_hull[(i + 2) % n]);
+
+        if (!wy) continue;
+        auto wx = (cross(w, p) % wy + wy) % wy, vx = (cross(v, w) + wx * vy) / wy;
+        count += (vx - 1) * (vy - 1) - floor_division_sum(vy, vx, 0, vy) - floor_division_sum(vy, wx, 0, wy);
     }
-    cout << points;
+    cout << count;
 }
