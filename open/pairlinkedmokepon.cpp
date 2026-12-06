@@ -1,11 +1,6 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-template <typename T, typename U, typename V>
-T mul(U x, V y, T mod) {
-    return (unsigned __int128) x * y % mod;
-}
-
 bool isprime(unsigned long long n) {
     if (n < 2) return false;
     if (n == 2 || n == 5 || n == 11) return true;
