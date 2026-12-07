@@ -1,7 +1,7 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-bool isprime(unsigned long long n) {
+bool isprime(unsigned __int128 n) {
     if (n < 2) return false;
     if (n == 2 || n == 5 || n == 11) return true;
     if (n % 6 % 4 != 1) return (n | 1) == 3;
@@ -17,11 +17,16 @@ bool isprime(unsigned long long n) {
         return x >= y ? x - y : n - (y - x);
     };
 
-    auto mul = [&](auto x, auto y) -> unsigned long long {
-        auto z = (unsigned __int128) x * y;
-        unsigned long long q = z * inv;
-        auto v = (z >> 64) + n - (((unsigned __int128) q * n) >> 64);
-        return v >= n ? v - n : v;
+    auto mul = [&](auto x, auto y) -> unsigned __int128 {
+        auto product = [](auto a, auto b) -> pair<unsigned __int128, unsigned __int128> {
+            unsigned long long al = a, ar = a >> 64, bl = b, br = b >> 64;
+            auto p = (unsigned __int128) al * bl, q = (unsigned __int128) ar * bl + (p >> 64), r = (unsigned __int128) al * br + (unsigned long long) q;
+            return {(r << 64) | (unsigned long long) p, (unsigned __int128) ar * br + (q >> 64) + (r >> 64)};
+        };
+
+        auto [zl, zr] = product(x, y);
+        auto c = product(zl * inv, n).second;
+        return zr >= c ? zr - c : n - (c - zr);
     };
 
     auto pow = [&](auto base, auto exponent) {
@@ -35,7 +40,7 @@ bool isprime(unsigned long long n) {
         return value;
     };
 
-    auto two = add(one, one);
+    auto two = add(one, one), three = add(two, one);
     auto miller_rabin = [&](auto a) {
         int s = countr_zero(n - 1);
         auto x = pow(a, (n - 1) >> s);
@@ -47,17 +52,18 @@ bool isprime(unsigned long long n) {
         }
         return false;
     };
-    if (!miller_rabin(two) || !miller_rabin(add(two, one))) return false;
+    if (!miller_rabin(two) || !miller_rabin(three)) return false;
 
-    auto P = 3ULL;
-    for (;; P++) {
-        auto D = P * P - 4;
+    auto P = three;
+    for (auto p = (unsigned __int128) 3;; p++, P = add(P, one)) {
+        auto D = p * p - 4;
         auto jacobi_symbol = [&](auto n) {
             int j = 1;
             auto a = D;
             while (a) {
-                for (; !(a & 1); a >>= 1)
-                    if ((n & 7) == 3 || (n & 7) == 5) j = -j;
+                int s = countr_zero(a);
+                a >>= s;
+                if ((s & 1) && (((n >> 1) ^ (n >> 2)) & 1)) j = -j;
                 if ((a & 3) == 3 && (n & 3) == 3) j = -j;
 
                 swap(a, n);
@@ -69,7 +75,6 @@ bool isprime(unsigned long long n) {
         if (j == -1) break;
         if (!j && D % n) return false;
     }
-    P = ((unsigned __int128) P * one % n);
 
     int s = countr_zero(n + 1);
     auto k = (n + 1) >> s, V_k = P, V_kp1 = sub(mul(P, P), two);
@@ -93,7 +98,7 @@ bool isprime(unsigned long long n) {
     return false;
 }
 
-unsigned long long pollard_brent(unsigned long long n) {
+unsigned __int128 pollard_brent(unsigned __int128 n) {
     if (!(n & 1)) return 2;
 
     auto inv = n, one = -n % n;
@@ -103,22 +108,28 @@ unsigned long long pollard_brent(unsigned long long n) {
         return x >= n - y ? x - (n - y) : x + y;
     };
 
-    auto mul = [&](auto x, auto y) -> unsigned long long {
-        auto z = (unsigned __int128) x * y;
-        unsigned long long q = z * inv;
-        auto v = (z >> 64) + n - (((unsigned __int128) q * n) >> 64);
-        return v >= n ? v - n : v;
+    auto mul = [&](auto x, auto y) -> unsigned __int128 {
+        auto product = [](auto a, auto b) -> pair<unsigned __int128, unsigned __int128> {
+            unsigned long long al = a, ar = a >> 64, bl = b, br = b >> 64;
+            auto p = (unsigned __int128) al * bl, q = (unsigned __int128) ar * bl + (p >> 64), r = (unsigned __int128) al * br + (unsigned long long) q;
+            return {(r << 64) | (unsigned long long) p, (unsigned __int128) ar * br + (q >> 64) + (r >> 64)};
+        };
+
+        auto [zl, zr] = product(x, y);
+        auto c = product(zl * inv, n).second;
+        return zr >= c ? zr - c : n - (c - zr);
     };
 
     static mt19937_64 rng(random_device{}());
     for (;;) {
-        auto x = add(one, one), y = x, z = one, xs = x, d = 1ULL, c = rng() % (n - 1) + 1;
+        auto x = add(one, one), y = x, z = one, xs = x, d = (unsigned __int128) 1, c = rng() % (n - 1) + 1;
 
         auto f = [&](auto x) {
             return add(mul(x, x), c);
         };
 
-        for (int i = 1; d == 1; i <<= 1, y = x) {
+        for (int i = 1; d == 1; i <<= 1) {
+            y = x;
             for (int _ = 0; _ < i - 1; _++) x = f(x);
             for (int j = 0; j < i && d == 1; j += 300) {
                 xs = x;
@@ -229,8 +240,7 @@ int main() {
 
     auto identity = I<128>(2 * odd);
     auto rounds = ((unsigned __int128) 1 << (2 * k)) - 1;
-    for (auto pfs : {factorize((1ULL << k) - 1), factorize((1ULL << k) + 1)})
-        for (auto pf : pfs)
-            for (; !(rounds % pf) && matpow(mat, rounds / pf) == identity; rounds /= pf);
+    for (auto pf : factorize(rounds))
+        for (; !(rounds % pf) && matpow(mat, rounds / pf) == identity; rounds /= pf);
     cout << (long long) (rounds << p2);
 }
