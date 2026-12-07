@@ -57,7 +57,7 @@ bool isprime(unsigned long long n) {
         return value;
     };
 
-    auto two = add(one, one);
+    auto two = add(one, one), three = add(two, one);
     auto miller_rabin = [&](auto a) {
         int s = countr_zero(n - 1);
         auto x = pow(a, (n - 1) >> s);
@@ -69,17 +69,18 @@ bool isprime(unsigned long long n) {
         }
         return false;
     };
-    if (!miller_rabin(two) || !miller_rabin(add(two, one))) return false;
+    if (!miller_rabin(two) || !miller_rabin(three)) return false;
 
-    auto P = 3ULL;
-    for (;; P++) {
-        auto D = P * P - 4;
+    auto P = three;
+    for (auto p = 3ULL;; p++, P = add(P, one)) {
+        auto D = p * p - 4;
         auto jacobi_symbol = [&](auto n) {
             int j = 1;
             auto a = D;
             while (a) {
-                for (; !(a & 1); a >>= 1)
-                    if ((n & 7) == 3 || (n & 7) == 5) j = -j;
+                int s = countr_zero(a);
+                a >>= s;
+                if ((s & 1) && (((n >> 1) ^ (n >> 2)) & 1)) j = -j;
                 if ((a & 3) == 3 && (n & 3) == 3) j = -j;
 
                 swap(a, n);
@@ -91,7 +92,6 @@ bool isprime(unsigned long long n) {
         if (j == -1) break;
         if (!j && D % n) return false;
     }
-    P = ((unsigned __int128) P * one % n);
 
     int s = countr_zero(n + 1);
     auto k = (n + 1) >> s, V_k = P, V_kp1 = sub(mul(P, P), two);
@@ -140,7 +140,8 @@ unsigned long long pollard_brent(unsigned long long n) {
             return add(mul(x, x), c);
         };
 
-        for (int i = 1; d == 1; i <<= 1, y = x) {
+        for (int i = 1; d == 1; i <<= 1) {
+            y = x;
             for (int _ = 0; _ < i - 1; _++) x = f(x);
             for (int j = 0; j < i && d == 1; j += 300) {
                 xs = x;
