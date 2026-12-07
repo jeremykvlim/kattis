@@ -483,8 +483,8 @@ struct WeierstrassEllipticCurve {
         if (!p.z) return infinity();
         if (p.z == 1) return p;
 
-        T inv = T::inv(p.z), inv2 = inv * inv;
-        return {p.x * inv2, p.y * inv2 * inv, 1};
+        T z_inv = 1 / p.z;
+        return {p.x * z_inv * z_inv, p.y * z_inv * z_inv * z_inv, 1};
     }
 
     Point3D<T> point_double(const Point3D<T> &p) {
