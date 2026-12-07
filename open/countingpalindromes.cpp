@@ -189,13 +189,12 @@ T primitive_root_mod_m(T m) {
     pfs.erase(unique(pfs.begin(), pfs.end()), pfs.end());
     for (T g = 2; g < m; g++)
         if (gcd(g, m) == 1 && all_of(pfs.begin(), pfs.end(), [&](T pf) {
-            T base = g, exponent = phi / pf, value = 1;
-            while (exponent > 1) {
-                if (exponent & 1) value = (unsigned __int128) value * base % m;
-                base = (unsigned __int128) base * base % m;
-                exponent >>= 1;
+            T exponent = phi / pf, value = g;
+            for (int i = bit_width(exponent) - 2; i >= 0; i--) {
+                value = (unsigned __int128) value * value % m;
+                if ((exponent >> i) & 1) value = (unsigned __int128) value * g % m;
             }
-            return (unsigned __int128) value * base % m != 1;
+            return value != 1;
         })) return g;
 
     return m;
@@ -691,13 +690,11 @@ int main() {
             auto temp = cycle;
             for (int i = r; i < m; i++) cycle = update(cycle, weights[i + 2]);
 
-            auto pow = [&](vector<modint> base, auto exponent) {
-                vector<modint> value(p, 0);
-                value[0] = 1;
-                while (exponent) {
-                    if (exponent & 1) value = cyclic_convolve(base, value);
-                    base = cyclic_convolve(base, base);
-                    exponent >>= 1;
+            auto pow = [&](const vector<modint> &base, unsigned long long exponent) {
+                auto value = base;
+                for (int i = bit_width(exponent) - 2; i >= 0; i--) {
+                    value = cyclic_convolve(value, value);
+                    if ((exponent >> i) & 1) value = cyclic_convolve(value, base);
                 }
                 return value;
             };

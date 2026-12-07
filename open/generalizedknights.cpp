@@ -97,13 +97,14 @@ struct GaussianInteger {
 
     template <typename U>
     static GaussianInteger pow(GaussianInteger base, U exponent) {
-        GaussianInteger value{1, 0};
-        while (exponent > 1) {
-            if (exponent & 1) value *= base;
-            base *= base;
-            exponent >>= 1;
+        if (!exponent) return {1, 0};
+
+        auto value = base;
+        for (int i = bit_width((make_unsigned_t<U>) exponent) - 2; i >= 0; i--) {
+            value *= value;
+            if ((exponent >> i) & 1) value *= base;
         }
-        return value * base;
+        return value;
     }
 };
 
