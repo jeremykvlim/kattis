@@ -16,7 +16,7 @@ int main() {
 
         vector<vector<int>> g(2 * n + 1, vector<int>(2 * n + 1));
         for (int i = 1; i <= 2 * n; i++)
-            for (int j = 1; j <= 2 * n; j++) g[i][j] = __gcd(s[i], s[j]);
+            for (int j = 1; j <= 2 * n; j++) g[i][j] = gcd(s[i], s[j]);
 
         vector<vector<int>> dp(2 * n + 1, vector<int>(2 * n + 1, 0));
         for (int i = 3; i <= 2 * n; i++)

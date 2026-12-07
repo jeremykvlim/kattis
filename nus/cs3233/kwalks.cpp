@@ -12,7 +12,7 @@ array<T, 3> extended_gcd(const T &a, const T &b) {
 
 template <typename T>
 T linear_congruence_solution(T a, T b, T n) {
-    T g = __gcd(a, n);
+    T g = gcd(a, n);
     if (b % g) return -1;
 
     n /= g;
@@ -73,7 +73,7 @@ int main() {
 
             for (auto [x, y, z] : edges)
                 if (component[x] == count && component[y] == count) {
-                    component_gcd[count] = !component_gcd[count] ? 2 * z : __gcd(component_gcd[count], 2 * z);
+                    component_gcd[count] = !component_gcd[count] ? 2 * z : gcd(component_gcd[count], 2 * z);
                     if (parent[x] != make_pair(y, z) && parent[y] != make_pair(x, z)) {
                         int sum = 0;
                         while (x != y)
@@ -92,7 +92,7 @@ int main() {
                                 x = ux;
                                 y = uy;
                             }
-                        component_gcd[count] = !component_gcd[count] ? sum + z : __gcd(component_gcd[count], sum + z);
+                        component_gcd[count] = !component_gcd[count] ? sum + z : gcd(component_gcd[count], sum + z);
                     }
                 }
         }

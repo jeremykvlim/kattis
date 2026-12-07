@@ -37,7 +37,7 @@ struct Fraction : array<T, 2> {
         if (!numer() && denom()) denom() = 1;
         else if (numer() && !denom()) numer() = numer() < 0 ? -1 : 1;
         else if (numer() && denom() && abs(numer()) != 1 && denom() != 1) {
-            T g = __gcd(abs(numer()), denom());
+            T g = gcd(abs(numer()), denom());
             numer() /= g;
             denom() /= g;
         }
@@ -229,7 +229,7 @@ array<T, 3> extended_gcd(const T &a, const T &b) {
 
 template <typename T>
 pair<T, T> chinese_remainder_theorem(T a, T n, T b, T m) {
-    T g = __gcd(m, n);
+    T g = gcd(m, n);
     if ((b - a) % g) return {0, -1};
 
     T n0 = n / g, m0 = m / g, lcm = n0 * m;

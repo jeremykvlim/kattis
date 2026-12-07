@@ -21,7 +21,7 @@ int main() {
     for (auto i = 1LL; i * i <= z; i++)
         if (!(z % i)) {
             auto p = i, q = z / i;
-            if (__gcd(p, q) == 1) pairs.emplace_back(p * x, q * x);
+            if (gcd(p, q) == 1) pairs.emplace_back(p * x, q * x);
         }
 
     for (auto [a, b] : pairs) {

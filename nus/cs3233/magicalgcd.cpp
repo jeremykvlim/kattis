@@ -20,7 +20,7 @@ int main() {
 
             mgcd = max(mgcd, ai);
             for (int i = 0; i < a.size(); i++) {
-                a[i].first = __gcd(ai, a[i].first);
+                a[i].first = gcd(ai, a[i].first);
                 a[i].second++;
                 mgcd = max(mgcd, a[i].first * a[i].second);
                 if (i && a[i].first == a[i - 1].first) {

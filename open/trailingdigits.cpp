@@ -12,7 +12,7 @@ array<T, 3> extended_gcd(const T &a, const T &b) {
 
 template <typename T>
 T linear_congruence_solution(T a, T b, T n) {
-    T g = __gcd(a, n);
+    T g = gcd(a, n);
     if (b % g) return -1;
 
     n /= g;
@@ -46,7 +46,7 @@ int main() {
             continue;
         }
 
-        if (!x && !d) x = b / __gcd(p10, b);
+        if (!x && !d) x = b / gcd(p10, b);
         auto s = to_string(x);
         if (!x) s.clear();
         s += string(m, '0' + d);

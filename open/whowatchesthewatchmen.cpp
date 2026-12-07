@@ -188,7 +188,7 @@ bool coplanar(const Point3D<T> &a, const Point3D<T> &b, const Point3D<T> &c, con
 
 template <typename T>
 Point3D<T> normalize(const Point3D<T> &p) {
-    T g = __gcd(abs(p.x), __gcd(abs(p.y), abs(p.z)));
+    T g = gcd(abs(p.x), gcd(abs(p.y), abs(p.z)));
     if (!sgn(g)) return p;
     return p / g;
 }

@@ -12,7 +12,7 @@ int main() {
     for (int &si : s) cin >> si;
 
     int g = s[0];
-    for (int i = 1; i < n; i++) g = __gcd(g, s[i]);
+    for (int i = 1; i < n; i++) g = gcd(g, s[i]);
 
     int mod = 1e5;
     for (int &si : s) mod = min(mod, si /= g);

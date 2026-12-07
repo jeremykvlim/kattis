@@ -9,7 +9,7 @@ int main() {
     cin >> a >> b >> c >> d;
 
     auto sa = to_string(a), sb = to_string(b);
-    auto g = __gcd(c, d);
+    auto g = gcd(c, d);
     c /= g;
     d /= g;
 

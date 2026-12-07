@@ -391,14 +391,14 @@ unsigned long long pollard_brent(unsigned long long n) {
                     x = f(x);
                     z = mul(z, max(x, y) - min(x, y));
                 }
-                d = __gcd(z, n);
+                d = gcd(z, n);
             }
         }
 
         if (d == n) d = 1;
         while (d == 1) {
             xs = f(xs);
-            d = __gcd(max(xs, y) - min(xs, y), n);
+            d = gcd(max(xs, y) - min(xs, y), n);
         }
         if (d != n) return d;
     }
@@ -444,7 +444,7 @@ array<T, 3> extended_gcd(const T &a, const T &b) {
 
 template <typename T>
 pair<T, T> chinese_remainder_theorem(T a, T n, T b, T m) {
-    T g = __gcd(m, n);
+    T g = gcd(m, n);
     if ((b - a) % g) return {0, -1};
 
     T n0 = n / g, m0 = m / g, lcm = n0 * m;

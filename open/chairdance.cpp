@@ -37,7 +37,7 @@ int main() {
 
         if (c == '+') sum = (sum + x) % n;
         else if (c == '*') {
-            int g = __gcd(x, remaining);
+            int g = gcd(x, remaining);
             if (g == 1) {
                 sum = mul(sum, x, n);
                 prod = mul(prod, x, remaining);

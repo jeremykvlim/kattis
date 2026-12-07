@@ -15,7 +15,7 @@ int main() {
     auto dfs = [&](auto &&self, int remaining, int i = 0, int g = 0) {
         if (i == n) return g == 1;
         for (int c = 0; c <= remaining; c++)
-            if (self(self, remaining - c, i + 1, __gcd(g, a[i] + c))) return true;
+            if (self(self, remaining - c, i + 1, gcd(g, a[i] + c))) return true;
         return false;
     };
     while (!dfs(dfs, cookies)) cookies++;

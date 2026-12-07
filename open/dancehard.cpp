@@ -125,14 +125,14 @@ unsigned long long pollard_brent(unsigned long long n) {
                     x = f(x);
                     z = mul(z, max(x, y) - min(x, y));
                 }
-                d = __gcd(z, n);
+                d = gcd(z, n);
             }
         }
 
         if (d == n) d = 1;
         while (d == 1) {
             xs = f(xs);
-            d = __gcd(max(xs, y) - min(xs, y), n);
+            d = gcd(max(xs, y) - min(xs, y), n);
         }
         if (d != n) return d;
     }
@@ -230,7 +230,7 @@ int main() {
         for (int d : divs) {
             if (d > m) break;
             if (len == 1 && d == 1) continue;
-            if (__gcd(len, k / d) == 1) temp.emplace_back(d);
+            if (gcd(len, k / d) == 1) temp.emplace_back(d);
         }
 
         if (temp.empty()) {

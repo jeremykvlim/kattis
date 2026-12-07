@@ -37,7 +37,7 @@ struct Fraction : array<T, 2> {
         if (!numer() && denom()) denom() = 1;
         else if (numer() && !denom()) numer() = numer() < 0 ? -1 : 1;
         else if (numer() && denom() && abs(numer()) != 1 && denom() != 1) {
-            T g = __gcd(abs(numer()), denom());
+            T g = gcd(abs(numer()), denom());
             numer() /= g;
             denom() /= g;
         }

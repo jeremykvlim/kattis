@@ -10,22 +10,6 @@ istream & operator>>(istream &stream, __int128 &x) {
     return stream;
 }
 
-template <typename T, typename U, typename V>
-T mul(U x, V y, T mod) {
-    return (unsigned __int128) x * y % mod;
-}
-
-template <typename T, typename U>
-T pow(T base, U exponent, T mod) {
-    T value = 1;
-    while (exponent > 1) {
-        if (exponent & 1) value = mul(base, value, mod);
-        base = mul(base, base, mod);
-        exponent >>= 1;
-    }
-    return mul(base, value, mod);
-}
-
 bool isprime(unsigned long long n) {
     if (n < 2) return false;
     if (n == 2 || n == 5 || n == 11) return true;
@@ -150,14 +134,14 @@ unsigned long long pollard_brent(unsigned long long n) {
                     x = f(x);
                     z = mul(z, max(x, y) - min(x, y));
                 }
-                d = __gcd(z, n);
+                d = gcd(z, n);
             }
         }
 
         if (d == n) d = 1;
         while (d == 1) {
             xs = f(xs);
-            d = __gcd(max(xs, y) - min(xs, y), n);
+            d = gcd(max(xs, y) - min(xs, y), n);
         }
         if (d != n) return d;
     }
@@ -197,8 +181,16 @@ T primitive_root_mod_m(T m) {
     pfs = factorize(phi);
     sort(pfs.begin(), pfs.end());
     pfs.erase(unique(pfs.begin(), pfs.end()), pfs.end());
-    for (auto g = 2LL; g < m; g++)
-        if (gcd(g, m) == 1 && all_of(pfs.begin(), pfs.end(), [&](auto pf) { return pow((T) g, phi / pf, m) != 1; })) return g;
+    for (T g = 2; g < m; g++)
+        if (gcd(g, m) == 1 && all_of(pfs.begin(), pfs.end(), [&](T pf) {
+            T base = g, exponent = phi / pf, value = 1;
+            while (exponent > 1) {
+                if (exponent & 1) value = (unsigned __int128) value * base % m;
+                base = (unsigned __int128) base * base % m;
+                exponent >>= 1;
+            }
+            return (unsigned __int128) value * base % m != 1;
+        })) return g;
 
     return m;
 }
@@ -507,7 +499,7 @@ int main() {
     };
     prepare();
 
-    modint ways = modint::pow(2, n) - unlucky[0], f = 1;
+    modint ways = modint::pow(2, n) - (int) unlucky[0], f = 1;
     for (int r = 1; r <= m; r++) {
         f *= n - r + 1;
         if (unlucky[r]) ways -= f * fact_inv[r];

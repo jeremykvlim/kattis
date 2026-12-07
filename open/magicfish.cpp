@@ -36,7 +36,7 @@ int main() {
     for (int &x : tricks) {
         cin >> x;
 
-        gx = __gcd(gx, x);
+        gx = gcd(gx, x);
     }
 
     vector<tuple<long long, int, int>> wizards(n);
@@ -70,7 +70,7 @@ int main() {
         for (auto [l, t, c] : wizards) {
             if (l == b || l % g || (!(b % g) && start && (b < 0) ^ (b < l)) || start && t == g) continue;
 
-            int gt = __gcd(g, t);
+            int gt = gcd(g, t);
             auto it = dist.try_emplace({gt, false}, LLONG_MAX).first;
             if (it->second > d + c) {
                 it->second = d + c;

@@ -130,14 +130,14 @@ unsigned long long pollard_brent(unsigned long long n) {
                     x = f(x);
                     z = mul(z, max(x, y) - min(x, y));
                 }
-                d = __gcd(z, n);
+                d = gcd(z, n);
             }
         }
 
         if (d == n) d = 1;
         while (d == 1) {
             xs = f(xs);
-            d = __gcd(max(xs, y) - min(xs, y), n);
+            d = gcd(max(xs, y) - min(xs, y), n);
         }
         if (d != n) return d;
     }

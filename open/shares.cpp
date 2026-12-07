@@ -42,7 +42,7 @@ int main() {
     }
 
     int g = c;
-    for (auto [cost, profit] : packs) g = __gcd(g, cost);
+    for (auto [cost, profit] : packs) g = gcd(g, cost);
     c /= g;
 
     vector<int> dp(c + 1, 0);

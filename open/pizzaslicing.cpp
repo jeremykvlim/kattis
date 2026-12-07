@@ -8,7 +8,7 @@ int main() {
     long long n, a, b;
     cin >> n >> a >> b;
 
-    auto g = __gcd(a, b);
+    auto g = gcd(a, b);
     a /= g;
     b /= g;
 

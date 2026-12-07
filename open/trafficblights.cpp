@@ -12,7 +12,7 @@ array<T, 3> extended_gcd(const T &a, const T &b) {
 
 template <typename T>
 pair<T, T> chinese_remainder_theorem(T a, T n, T b, T m) {
-    T g = __gcd(m, n);
+    T g = gcd(m, n);
     if ((b - a) % g) return {0, -1};
 
     T n0 = n / g, m0 = m / g, lcm = n0 * m;

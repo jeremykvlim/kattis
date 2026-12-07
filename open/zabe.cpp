@@ -26,7 +26,7 @@ int main() {
         for (int k = i + 1; k < n; k++)
             if (dist(result, i, j) > dist(result, i, k)) j = k;
 
-        int g = __gcd(n - 1, i);
+        int g = gcd(n - 1, i);
         while (g != 1 && (dist(start, i, j) - 1) % g) {
             while (dist(start, i, 1) != 1) leap(1);
             leap(i);

@@ -23,11 +23,11 @@ int main() {
 
         auto [_, x, y] = extended_gcd(R, -S);
         auto A = [&](auto m) {
-            return Q / __gcd(R, -S) * x + m * S / __gcd(R, -S);
+            return Q / gcd(R, -S) * x + m * S / gcd(R, -S);
         };
 
         auto B = [&](auto m) {
-            return Q / __gcd(R, -S) * -y - m * R / __gcd(R, -S);
+            return Q / gcd(R, -S) * -y - m * R / gcd(R, -S);
         };
 
         long long l = INT_MIN, r = INT_MAX, m;
