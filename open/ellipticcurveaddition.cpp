@@ -25,13 +25,14 @@ bool isprime(unsigned long long n) {
     };
 
     auto pow = [&](auto base, auto exponent) {
-        auto value = one;
-        while (exponent > 1) {
-            if (exponent & 1) value = mul(value, base);
-            base = mul(base, base);
-            exponent >>= 1;
+        if (!exponent) return one;
+
+        auto value = base;
+        for (int i = bit_width(exponent) - 2; i >= 0; i--) {
+            value = mul(value, value);
+            if ((exponent >> i) & 1) value = mul(value, base);
         }
-        return mul(value, base);
+        return value;
     };
 
     auto two = add(one, one);
@@ -318,15 +319,15 @@ struct DynamicBarrettModInt {
         return stream;
     }
 
-    template <typename V>
-    static DynamicBarrettModInt pow(DynamicBarrettModInt base, V exponent) {
-        DynamicBarrettModInt v = 1;
-        while (exponent > 1) {
-            if (exponent & 1) v *= base;
-            base *= base;
-            exponent >>= 1;
+    static DynamicBarrettModInt pow(DynamicBarrettModInt base, J exponent) {
+        if (!exponent) return 1;
+
+        auto v = base;
+        for (int i = bit_width(exponent) - 2; i >= 0; i--) {
+            v *= v;
+            if ((exponent >> i) & 1) v *= base;
         }
-        return v * base;
+        return v;
     }
 
     static DynamicBarrettModInt inv(const DynamicBarrettModInt &v) {
@@ -347,35 +348,192 @@ struct DynamicBarrettModInt {
 
 using modint = DynamicBarrettModInt;
 
-template <typename T, typename U>
-pair<T, T> elliptic_curve_point_add(const pair<T, T> &p, const pair<T, T> &q, U a) {
-    if (p == pair<T, T>{-1, -1}) return q;
-    if (q == pair<T, T>{-1, -1}) return p;
+template <typename T>
+struct Point3D {
+    T x, y, z;
 
-    auto [xp, yp] = p;
-    auto [xq, yq] = q;
-    if (xp == xq && yp == -yq) return {-1, -1};
+    Point3D() {}
+    Point3D(T x, T y, T z) : x(x), y(y), z(z) {}
 
-    T lambda = p == q ? (3 * xp * xp + a) / (2 * yp) : (yq - yp) / (xq - xp), x = lambda * lambda - xp - xq, y = lambda * (xp - x) - yp;
-    return {x, y};
-}
+    template <typename U>
+    Point3D(U x, U y, U z) : x(x), y(y), z(z) {}
+
+    template <typename U>
+    Point3D(const Point3D<U> &p) : x((T) p.x), y((T) p.y), z((T) p.z) {}
+
+    const auto begin() const {
+        return &x;
+    }
+
+    const auto end() const {
+        return &z + 1;
+    }
+
+    Point3D operator-() const {
+        return {-x, -y, -z};
+    }
+
+    bool operator<(const Point3D &p) const {
+        return x != p.x ? x < p.x : y != p.y ? y < p.y : z < p.z;
+    }
+
+    bool operator>(const Point3D &p) const {
+        return x != p.x ? x > p.x : y != p.y ? y > p.y : z > p.z;
+    }
+
+    bool operator==(const Point3D &p) const {
+        return x == p.x && y == p.y && z == p.z;
+    }
+
+    bool operator!=(const Point3D &p) const {
+        return x != p.x || y != p.y || z != p.z;
+    }
+
+    bool operator<=(const Point3D &p) const {
+        return *this < p || *this == p;
+    }
+
+    bool operator>=(const Point3D &p) const {
+        return *this > p || *this == p;
+    }
+
+    Point3D operator+(const Point3D &p) const {
+        return {x + p.x, y + p.y, z + p.z};
+    }
+
+    Point3D operator+(const T &v) const {
+        return {x + v, y + v, z + v};
+    }
+
+    Point3D & operator+=(const Point3D &p) {
+        x += p.x;
+        y += p.y;
+        z += p.z;
+        return *this;
+    }
+
+    Point3D & operator+=(const T &v) {
+        x += v;
+        y += v;
+        z += v;
+        return *this;
+    }
+
+    Point3D operator-(const Point3D &p) const {
+        return {x - p.x, y - p.y, z - p.z};
+    }
+
+    Point3D operator-(const T &v) const {
+        return {x - v, y - v, z - v};
+    }
+
+    Point3D & operator-=(const Point3D &p) {
+        x -= p.x;
+        y -= p.y;
+        z -= p.z;
+        return *this;
+    }
+
+    Point3D & operator-=(const T &v) {
+        x -= v;
+        y -= v;
+        z -= v;
+        return *this;
+    }
+
+    Point3D operator*(const T &v) const {
+        return {x * v, y * v, z * v};
+    }
+
+    Point3D & operator*=(const T &v) {
+        x *= v;
+        y *= v;
+        z *= v;
+        return *this;
+    }
+
+    Point3D operator/(const T &v) const {
+        return {x / v, y / v, z / v};
+    }
+
+    Point3D & operator/=(const T &v) {
+        x /= v;
+        y /= v;
+        z /= v;
+        return *this;
+    }
+};
+
+template <typename T>
+struct WeierstrassEllipticCurve {
+    T a;
+
+    WeierstrassEllipticCurve(T a) : a(a) {}
+
+    Point3D<T> infinity() {
+        return {1, 1, 0};
+    }
+
+    Point3D<T> from_affine(T x, T y) {
+        if (x == -1 && y == -1) return infinity();
+        return {x, y, 1};
+    }
+
+    Point3D<T> to_affine(const Point3D<T> &p) {
+        if (!p.z) return infinity();
+        if (p.z == 1) return p;
+
+        T inv = T::inv(p.z), inv2 = inv * inv;
+        return {p.x * inv2, p.y * inv2 * inv, 1};
+    }
+
+    Point3D<T> point_double(const Point3D<T> &p) {
+        if (!p.y || !p.z) return infinity();
+
+        T yy = p.y * p.y, s = 4 * p.x * p.y * p.y, m = 3 * p.x * p.x + a * p.z * p.z * p.z * p.z,
+          x = m * m - 2 * s, y = m * (4 * p.x * p.y * p.y - x) - 8 * yy * yy, z = (p.y + p.y) * p.z;
+        return {x, y, z};
+    }
+
+    Point3D<T> point_add(const Point3D<T> &p, const Point3D<T> &q) {
+        if (!p.z) return q;
+        if (!q.z) return p;
+
+        T zz = p.z * p.z, h = q.x * zz - p.x, r = q.y * zz * p.z - p.y;
+        if (!h) {
+            if (!r) return point_double(p);
+            return infinity();
+        }
+
+        T hh = h * h, hhh = h * hh, v = p.x * hh,
+          x = r * r - hhh - 2 * v, y = r * (v - x) - p.y * hhh, z = p.z * h;
+        return {x, y, z};
+    }
+
+    template <typename U>
+    Point3D<T> point_multiply(const Point3D<T> &p, U exponent) {
+        if (!exponent || !p.z) return infinity();
+
+        Point3D<T> q = p;
+        for (int i = bit_width((make_unsigned_t<U>) exponent) - 2; i >= 0; i--) {
+            q = point_double(q);
+            if ((exponent >> i) & 1) q = point_add(q, p);
+        }
+        return q;
+    }
+};
 
 int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
 
-    int p;
-    long long a, b, x1, y1, x2, y2;
+    int p, a, b, x1, y1, x2, y2;
     cin >> p >> a >> b >> x1 >> y1 >> x2 >> y2;
 
-    if (!~x1 && !~y1 && !~x2 && !~y2) cout << "-1 -1";
-    else if (!~x1 && !~y1) cout << x2 << " " << y2;
-    else if (!~x2 && !~y2) cout << x1 << " " << y1;
-    else {
-        modint::init(p);
+    modint::init(p);
 
-        auto [x3, y3] = elliptic_curve_point_add(pair<modint, modint>{x1, y1}, pair<modint, modint>{x2, y2}, a);
-        if (x3 == -1 && y3 == -1) cout << "-1 -1";
-        else cout << x3 << " " << y3;
-    }
+    WeierstrassEllipticCurve<modint> curve(a);
+    auto [x, y, z] = curve.to_affine(curve.point_add(curve.from_affine(x1, y1), curve.from_affine(x2, y2)));
+    if (!z) cout << "-1 -1";
+    else cout << x << " " << y;
 }

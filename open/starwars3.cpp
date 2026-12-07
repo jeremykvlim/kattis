@@ -1,8 +1,8 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-template <typename T>
-T kitamasa(const vector<T> &c, const vector<T> &a, long long k) {
+template <typename T, typename U>
+T kitamasa(const vector<T> &c, const vector<T> &a, U k) {
     int n = a.size();
 
     auto mul = [&](const vector<T> &x, const vector<T> &y) {
@@ -10,7 +10,7 @@ T kitamasa(const vector<T> &c, const vector<T> &a, long long k) {
         for (int i = 0; i <= n; i++)
             if (x[i])
                 for (int j = 0; j <= n; j++) z[i + j] += x[i] * y[j];
-    
+
         for (int i = 2 * n; i > n; i--)
             if (z[i])
                 for (int j = 0; j < n; j++) z[i - j - 1] += z[i] * c[j];
@@ -21,15 +21,13 @@ T kitamasa(const vector<T> &c, const vector<T> &a, long long k) {
 
     vector<T> base(n + 1, 0);
     base[1] = 1;
-    auto pow = [&](vector<T> base, long long exponent) {
-        vector<T> value(n + 1, 0);
-        value[0] = 1;
-        while (exponent > 1) {
-            if (exponent & 1) value = mul(value, base);
-            base = mul(base, base);
-            exponent >>= 1;
+    auto pow = [&](const vector<T> &base, U exponent) {
+        auto value = base;
+        for (int i = bit_width((make_unsigned_t<U>) exponent) - 2; i >= 0; i--) {
+            value = mul(value, value);
+            if ((exponent >> i) & 1) value = mul(value, base);
         }
-        return mul(value, base);
+        return value;
     };
     auto value = pow(base, k + 1);
 

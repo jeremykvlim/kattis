@@ -34,13 +34,14 @@ bool isprime(unsigned long long n) {
     };
 
     auto pow = [&](auto base, auto exponent) {
-        auto value = one;
-        while (exponent > 1) {
-            if (exponent & 1) value = mul(value, base);
-            base = mul(base, base);
-            exponent >>= 1;
+        if (!exponent) return one;
+
+        auto value = base;
+        for (int i = bit_width(exponent) - 2; i >= 0; i--) {
+            value = mul(value, value);
+            if ((exponent >> i) & 1) value = mul(value, base);
         }
-        return mul(value, base);
+        return value;
     };
 
     auto two = add(one, one);
@@ -441,13 +442,14 @@ struct MontgomeryModInt {
 
     template <typename V>
     static MontgomeryModInt pow(MontgomeryModInt base, V exponent) {
-        MontgomeryModInt v = 1;
-        while (exponent > 1) {
-            if (exponent & 1) v *= base;
-            base *= base;
-            exponent >>= 1;
+        if (!exponent) return 1;
+
+        auto v = base;
+        for (int i = bit_width((make_unsigned_t<V>) exponent) - 2; i >= 0; i--) {
+            v *= v;
+            if ((exponent >> i) & 1) v *= base;
         }
-        return v * base;
+        return v;
     }
 
     static MontgomeryModInt inv(const MontgomeryModInt &v) {
@@ -497,8 +499,8 @@ vector<T> berlekamp_massey(const vector<T> &S) {
     return C;
 }
 
-template <typename T>
-T kitamasa(const vector<T> &c, const vector<T> &a, long long k) {
+template <typename T, typename U>
+T kitamasa(const vector<T> &c, const vector<T> &a, U k) {
     int n = a.size();
 
     auto mul = [&](const vector<T> &x, const vector<T> &y) {
@@ -517,15 +519,13 @@ T kitamasa(const vector<T> &c, const vector<T> &a, long long k) {
 
     vector<T> base(n + 1, 0);
     base[1] = 1;
-    auto pow = [&](vector<T> base, long long exponent) {
-        vector<T> value(n + 1, 0);
-        value[0] = 1;
-        while (exponent > 1) {
-            if (exponent & 1) value = mul(value, base);
-            base = mul(base, base);
-            exponent >>= 1;
+    auto pow = [&](const vector<T> &base, U exponent) {
+        auto value = base;
+        for (int i = bit_width((make_unsigned_t<U>) exponent) - 2; i >= 0; i--) {
+            value = mul(value, value);
+            if ((exponent >> i) & 1) value = mul(value, base);
         }
-        return mul(value, base);
+        return value;
     };
     auto value = pow(base, k + 1);
 

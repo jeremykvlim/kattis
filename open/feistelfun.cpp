@@ -25,13 +25,14 @@ bool isprime(unsigned long long n) {
     };
 
     auto pow = [&](auto base, auto exponent) {
-        auto value = one;
-        while (exponent > 1) {
-            if (exponent & 1) value = mul(value, base);
-            base = mul(base, base);
-            exponent >>= 1;
+        if (!exponent) return one;
+
+        auto value = base;
+        for (int i = bit_width(exponent) - 2; i >= 0; i--) {
+            value = mul(value, value);
+            if ((exponent >> i) & 1) value = mul(value, base);
         }
-        return mul(value, base);
+        return value;
     };
 
     auto two = add(one, one);
@@ -201,14 +202,15 @@ GaloisField2Matrix<S> I(int n) {
 }
 
 template <int S, typename T>
-GaloisField2Matrix<S> matpow(GaloisField2Matrix<S> A, T exponent) {
-    auto B = I<S>(A.r);
-    while (exponent > 1) {
-        if (exponent & 1) B *= A;
-        A *= A;
-        exponent >>= 1;
+GaloisField2Matrix<S> matpow(const GaloisField2Matrix<S> &A, T exponent) {
+    if (!exponent) return I<S>(A.r);
+
+    auto B = A;
+    for (int i = bit_width((make_unsigned_t<T>) exponent) - 2; i >= 0; i--) {
+        B *= B;
+        if ((exponent >> i) & 1) B *= A;
     }
-    return A * B;
+    return B;
 }
 
 int main() {

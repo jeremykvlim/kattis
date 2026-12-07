@@ -42,14 +42,15 @@ Matrix<T> I(int n) {
 }
 
 template <typename T, typename U>
-Matrix<T> matpow(Matrix<T> A, U exponent) {
-    auto B = I<T>(A.r);
-    while (exponent > 1) {
-        if (exponent & 1) B *= A;
-        A *= A;
-        exponent >>= 1;
+Matrix<T> matpow(const Matrix<T> &A, U exponent) {
+    if (!exponent) return I<T>(A.r);
+
+    auto B = A;
+    for (int i = bit_width((make_unsigned_t<U>) exponent) - 2; i >= 0; i--) {
+        B *= B;
+        if ((exponent >> i) & 1) B *= A;
     }
-    return A * B;
+    return B;
 }
 
 int main() {

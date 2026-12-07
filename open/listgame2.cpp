@@ -47,13 +47,14 @@ bool isprime(unsigned long long n) {
     };
 
     auto pow = [&](auto base, auto exponent) {
-        auto value = one;
-        while (exponent > 1) {
-            if (exponent & 1) value = mul(value, base);
-            base = mul(base, base);
-            exponent >>= 1;
+        if (!exponent) return one;
+
+        auto value = base;
+        for (int i = bit_width(exponent) - 2; i >= 0; i--) {
+            value = mul(value, value);
+            if ((exponent >> i) & 1) value = mul(value, base);
         }
-        return mul(value, base);
+        return value;
     };
 
     auto two = add(one, one);
