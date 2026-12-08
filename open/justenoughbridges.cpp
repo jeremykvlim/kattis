@@ -1,75 +1,62 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-struct Hash {
-    template <typename T>
-    static inline void combine(size_t &h, const T &v) {
-        h ^= Hash{}(v) + 0x9e3779b9 + (h << 6) + (h >> 2);
-    }
-
-    template <typename T>
-    size_t operator()(const T &v) const {
-        if constexpr (requires { tuple_size<T>::value; })
-            return apply([](const auto &...e) {
-                size_t h = 0;
-                (combine(h, e), ...);
-                return h;
-            }, v);
-        else if constexpr (requires { declval<T>().begin(); declval<T>().end(); } && !is_same_v<T, string>) {
-            size_t h = 0;
-            for (const auto &e : v) combine(h, e);
-            return h;
-        } else return hash<T>{}(v);
-    }
-};
-
-tuple<vector<int>, vector<int>, int> hopcroft_karp(int n, int m, const vector<pair<int, int>> &edges) {
-    vector<int> adj_list(edges.size()), l(n, -1), r(m, -1), degree(n + 1, 0);
-    for (auto [u, v] : edges) degree[u]++;
-    for (int i = 1; i <= n; i++) degree[i] += degree[i - 1];
-    for (auto [u, v] : edges) adj_list[--degree[u]] = v;
-
+tuple<vector<int>, vector<int>, int> hopcroft_karp(int n, int m, const vector<vector<int>> &adj_list) {
+    vector<int> l(n, -1), r(m, -1), unmatched;
     int matches = 0;
-    vector<int> src(n), prev(n);
+    for (int v = 0; v < n; v++) {
+        for (int u : adj_list[v])
+            if (!~r[u]) {
+                l[v] = u;
+                r[u] = v;
+                matches++;
+                break;
+            }
+
+        if (!~l[v] && !adj_list[v].empty()) unmatched.emplace_back(v);
+    }
+
     queue<int> q;
-    for (;;) {
-        fill(src.begin(), src.end(), -1);
-        fill(prev.begin(), prev.end(), -1);
+    vector<int> dist(n, 0);
+    while (!unmatched.empty() && matches < m) {
+        for (int v : unmatched) {
+            q.emplace(v);
+            dist[v] = 1;
+        }
 
-        for (int i = 0; i < n; i++)
-            if (!~l[i]) q.emplace(src[i] = prev[i] = i);
-
-        int temp = matches;
+        bool found = false;
         while (!q.empty()) {
             int v = q.front();
             q.pop();
 
-            if (~l[src[v]]) continue;
-
-            for (int j = degree[v]; j < degree[v + 1]; j++) {
-                int u = adj_list[j];
-
-                if (!~r[u]) {
-                    while (~u) {
-                        r[u] = v;
-                        swap(l[v], u);
-                        v = prev[v];
-                    }
-
-                    matches++;
-                    break;
+            for (int u : adj_list[v])
+                if (!~r[u]) found = true;
+                else if (!dist[r[u]]) {
+                    dist[r[u]] = dist[v] + 1;
+                    q.emplace(r[u]);
                 }
-
-                if (!~prev[r[u]]) {
-                    q.emplace(u = r[u]);
-                    prev[u] = v;
-                    src[u] = src[v];
-                }
-            }
         }
+        if (!found) break;
 
-        if (temp == matches) return {l, r, matches};
+        auto dfs = [&](auto &&self, int v) -> bool {
+            int d = exchange(dist[v], 0) + 1;
+            for (int u : adj_list[v])
+                if (!~r[u] || (dist[r[u]] == d && self(self, r[u]))) {
+                    l[v] = u;
+                    r[u] = v;
+                    return true;
+                }
+            return false;
+        };
+
+        int i = 0;
+        for (int v : unmatched)
+            if (dfs(dfs, v)) matches++;
+            else unmatched[i++] = v;
+        unmatched.resize(i);
+        fill(dist.begin(), dist.end(), 0);
     }
+    return {l, r, matches};
 }
 
 pair<int, vector<int>> tarjan(int n, vector<vector<int>> &adj_list) {
@@ -114,25 +101,32 @@ int main() {
     int n, m;
     cin >> n >> m;
 
-    vector<pair<int, int>> edges(m);
-    for (auto &[u, v] : edges) cin >> u >> v;
+    int bridges = m - n;
+    vector<vector<int>> adj_list(n + 1);
+    while (m--) {
+        int u, v;
+        cin >> u >> v;
 
-    auto [l, r, matches] = hopcroft_karp(n + 1, n + 1, edges);
+        adj_list[u].emplace_back(v);
+    }
+
+    auto [l, r, matches] = hopcroft_karp(n + 1, n + 1, adj_list);
     if (matches != n) {
         cout << 0;
         exit(0);
     }
 
-    vector<vector<int>> adj_list(2 * n + 1);
-    unordered_set<pair<int, int>, Hash> seen;
-    for (auto [u, v] : edges) 
-        if (l[u] == v && !seen.count({u, v})) {
-            adj_list[v + n].emplace_back(u);
-            seen.emplace(u, v);
-        } else adj_list[u].emplace_back(v + n);
+    vector<vector<int>> adj_list_scc(2 * n + 1);
+    for (int u = 1; u <= n; u++) {
+        bool seen = false;
+        for (int v : adj_list[u])
+            if (l[u] == v && !seen) {
+                adj_list_scc[v + n].emplace_back(u);
+                seen = true;
+            } else adj_list_scc[u].emplace_back(v + n);
+    }
     
-    auto [sccs, component] = tarjan(2 * n, adj_list);
-    int bridges = m - n;
+    auto [sccs, component] = tarjan(2 * n, adj_list_scc);
     for (int i = 1; i <= n; i++)
         if (component[i] == component[l[i] + n]) bridges++;
 

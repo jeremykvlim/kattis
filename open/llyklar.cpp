@@ -1,53 +1,62 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-tuple<vector<int>, vector<int>, int> hopcroft_karp(int n, int m, const vector<pair<int, int>> &edges) {
-    vector<int> adj_list(edges.size()), l(n, -1), r(m, -1), degree(n + 1, 0);
-    for (auto [u, v] : edges) degree[u]++;
-    for (int i = 1; i <= n; i++) degree[i] += degree[i - 1];
-    for (auto [u, v] : edges) adj_list[--degree[u]] = v;
-
+tuple<vector<int>, vector<int>, int> hopcroft_karp(int n, int m, const vector<vector<int>> &adj_list) {
+    vector<int> l(n, -1), r(m, -1), unmatched;
     int matches = 0;
-    vector<int> src(n), prev(n);
+    for (int v = 0; v < n; v++) {
+        for (int u : adj_list[v])
+            if (!~r[u]) {
+                l[v] = u;
+                r[u] = v;
+                matches++;
+                break;
+            }
+
+        if (!~l[v] && !adj_list[v].empty()) unmatched.emplace_back(v);
+    }
+
     queue<int> q;
-    for (;;) {
-        fill(src.begin(), src.end(), -1);
-        fill(prev.begin(), prev.end(), -1);
+    vector<int> dist(n, 0);
+    while (!unmatched.empty() && matches < m) {
+        for (int v : unmatched) {
+            q.emplace(v);
+            dist[v] = 1;
+        }
 
-        for (int i = 0; i < n; i++)
-            if (!~l[i]) q.emplace(src[i] = prev[i] = i);
-
-        int temp = matches;
+        bool found = false;
         while (!q.empty()) {
             int v = q.front();
             q.pop();
 
-            if (~l[src[v]]) continue;
-
-            for (int j = degree[v]; j < degree[v + 1]; j++) {
-                int u = adj_list[j];
-
-                if (!~r[u]) {
-                    while (~u) {
-                        r[u] = v;
-                        swap(l[v], u);
-                        v = prev[v];
-                    }
-
-                    matches++;
-                    break;
+            for (int u : adj_list[v])
+                if (!~r[u]) found = true;
+                else if (!dist[r[u]]) {
+                    dist[r[u]] = dist[v] + 1;
+                    q.emplace(r[u]);
                 }
-
-                if (!~prev[r[u]]) {
-                    q.emplace(u = r[u]);
-                    prev[u] = v;
-                    src[u] = src[v];
-                }
-            }
         }
+        if (!found) break;
 
-        if (temp == matches) return {l, r, matches};
+        auto dfs = [&](auto &&self, int v) -> bool {
+            int d = exchange(dist[v], 0) + 1;
+            for (int u : adj_list[v])
+                if (!~r[u] || (dist[r[u]] == d && self(self, r[u]))) {
+                    l[v] = u;
+                    r[u] = v;
+                    return true;
+                }
+            return false;
+        };
+
+        int i = 0;
+        for (int v : unmatched)
+            if (dfs(dfs, v)) matches++;
+            else unmatched[i++] = v;
+        unmatched.resize(i);
+        fill(dist.begin(), dist.end(), 0);
     }
+    return {l, r, matches};
 }
 
 int main() {
@@ -62,58 +71,33 @@ int main() {
     for (auto &row : shape) cin >> row;
 
     vector<pair<int, int>> o, x;
-    vector<vector<int>> o_id(R, vector<int>(C, -1)), x_id(R, vector<int>(C, -1));
+    vector<vector<int>> x_id(R, vector<int>(C, -1));
     for (int i = 0; i < R; i++)
         for (int j = 0; j < C; j++)
-            if (shape[i][j] == 'o') {
-                o.emplace_back(i, j);
-                o_id[i][j] = o.size() - 1;
-            } else if (shape[i][j] == 'x') {
+            if (shape[i][j] == 'o') o.emplace_back(i, j);
+            else if (shape[i][j] == 'x') {
                 x.emplace_back(i, j);
                 x_id[i][j] = x.size() - 1;
             }
 
-    int n = o.size() * 2, m = x.size();
-    vector<pair<int, int>> edges;
+    int n = 2 * o.size(), m = x.size();
+    vector<vector<int>> adj_list(n);
     vector<vector<pair<int, char>>> dirs(n);
     for (int k = 0; k < o.size(); k++) {
         auto [i, j] = o[k];
         int v = 2 * k, h = 2 * k + 1;
-        if (i && shape[i - 1][j] == 'x') {
-            int u = x_id[i - 1][j];
-            edges.emplace_back(v, u);
-            dirs[v].emplace_back(u, 'v');
-        }
-        if (i + 1 < R && shape[i + 1][j] == 'x') {
-            int u = x_id[i + 1][j];
-            edges.emplace_back(v, u);
-            dirs[v].emplace_back(u, '^');
-        }
-        if (j && shape[i][j - 1] == 'x') {
-            int u = x_id[i][j - 1];
-            edges.emplace_back(h, u);
-            dirs[h].emplace_back(u, '>');
-        }
-        if (j + 1 < C && shape[i][j + 1] == 'x') {
-            int u = x_id[i][j + 1];
-            edges.emplace_back(h, u);
-            dirs[h].emplace_back(u, '<');
-        }
+        if (i && ~x_id[i - 1][j]) adj_list[v].emplace_back(x_id[i - 1][j]);
+        if (i + 1 < R && ~x_id[i + 1][j]) adj_list[v].emplace_back(x_id[i + 1][j]);
+        if (j && ~x_id[i][j - 1]) adj_list[h].emplace_back(x_id[i][j - 1]);
+        if (j + 1 < C && ~x_id[i][j + 1]) adj_list[h].emplace_back(x_id[i][j + 1]);
     }
-    auto [l, r, matches] = hopcroft_karp(n, m, edges);
+    auto [l, r, matches] = hopcroft_karp(n, m, adj_list);
 
-    string dir(m, '^');
-    for (int v = 0; v < m; v++)
-        for (auto [u, d] : dirs[r[v]])
-            if (u == v) {
-                dir[v] = d;
-                break;
-            }
-
-    for (int i = 0; i < R; i++) {
-        for (int j = 0; j < C; j++)
-            if (shape[i][j] == 'x') shape[i][j] = dir[x_id[i][j]];
-
-        cout << shape[i] << "\n";
-    }
+    for (int k = 0; k < m; k++)
+        if (~r[k]) {
+            auto [i, j] = x[k];
+            auto [a, b] = o[r[k] / 2];
+            shape[i][j] = i < a ? 'v' : i > a ? '^' : j < b ? '>' : '<';
+        }
+    for (auto &row : shape) cout << row << "\n";
 }

@@ -43,53 +43,62 @@ vector<array<int, 3>> kruskal(int n, vector<array<int, 3>> edges) {
     return mst;
 }
 
-tuple<vector<int>, vector<int>, int> hopcroft_karp(int n, int m, const vector<pair<int, int>> &edges) {
-    vector<int> adj_list(edges.size()), l(n, -1), r(m, -1), degree(n + 1, 0);
-    for (auto [u, v] : edges) degree[u]++;
-    for (int i = 1; i <= n; i++) degree[i] += degree[i - 1];
-    for (auto [u, v] : edges) adj_list[--degree[u]] = v;
-
+tuple<vector<int>, vector<int>, int> hopcroft_karp(int n, int m, const vector<vector<int>> &adj_list) {
+    vector<int> l(n, -1), r(m, -1), unmatched;
     int matches = 0;
-    vector<int> src(n), prev(n);
+    for (int v = 0; v < n; v++) {
+        for (int u : adj_list[v])
+            if (!~r[u]) {
+                l[v] = u;
+                r[u] = v;
+                matches++;
+                break;
+            }
+
+        if (!~l[v] && !adj_list[v].empty()) unmatched.emplace_back(v);
+    }
+
     queue<int> q;
-    for (;;) {
-        fill(src.begin(), src.end(), -1);
-        fill(prev.begin(), prev.end(), -1);
+    vector<int> dist(n, 0);
+    while (!unmatched.empty() && matches < m) {
+        for (int v : unmatched) {
+            q.emplace(v);
+            dist[v] = 1;
+        }
 
-        for (int i = 0; i < n; i++)
-            if (!~l[i]) q.emplace(src[i] = prev[i] = i);
-
-        int temp = matches;
+        bool found = false;
         while (!q.empty()) {
             int v = q.front();
             q.pop();
 
-            if (~l[src[v]]) continue;
-
-            for (int j = degree[v]; j < degree[v + 1]; j++) {
-                int u = adj_list[j];
-
-                if (!~r[u]) {
-                    while (~u) {
-                        r[u] = v;
-                        swap(l[v], u);
-                        v = prev[v];
-                    }
-
-                    matches++;
-                    break;
+            for (int u : adj_list[v])
+                if (!~r[u]) found = true;
+                else if (!dist[r[u]]) {
+                    dist[r[u]] = dist[v] + 1;
+                    q.emplace(r[u]);
                 }
-
-                if (!~prev[r[u]]) {
-                    q.emplace(u = r[u]);
-                    prev[u] = v;
-                    src[u] = src[v];
-                }
-            }
         }
+        if (!found) break;
 
-        if (temp == matches) return {l, r, matches};
+        auto dfs = [&](auto &&self, int v) -> bool {
+            int d = exchange(dist[v], 0) + 1;
+            for (int u : adj_list[v])
+                if (!~r[u] || (dist[r[u]] == d && self(self, r[u]))) {
+                    l[v] = u;
+                    r[u] = v;
+                    return true;
+                }
+            return false;
+        };
+
+        int i = 0;
+        for (int v : unmatched)
+            if (dfs(dfs, v)) matches++;
+            else unmatched[i++] = v;
+        unmatched.resize(i);
+        fill(dist.begin(), dist.end(), 0);
     }
+    return {l, r, matches};
 }
 
 int main() {
@@ -99,16 +108,16 @@ int main() {
     int n, r, g;
     cin >> n >> r >> g;
 
-    vector<array<int, 3>> e(r);
-    for (auto &[w, u, v] : e) {
+    vector<array<int, 3>> edges(r);
+    for (auto &[w, u, v] : edges) {
         cin >> u >> v >> w;
         u--;
         v--;
     }
-    auto mst = kruskal(n, e);
+    auto mst = kruskal(n, edges);
 
     vector<bitset<300>> masks(n);
-    vector<pair<int, int>> edges;
+    vector<vector<int>> adj_list(g);
     for (int i = 0; i < g; i++) {
         int k;
         cin >> k;
@@ -118,11 +127,11 @@ int main() {
             cin >> v;
 
             masks[v - 1][i] = true;
-            edges.emplace_back(i, v - 1);
+            adj_list[i].emplace_back(v - 1);
         }
     }
 
-    if (get<2>(hopcroft_karp(g, n, edges)) != g) {
+    if (get<2>(hopcroft_karp(g, n, adj_list)) != g) {
         cout << -1;
         exit(0);
     }
@@ -135,16 +144,17 @@ int main() {
         int u_set = dsu.find(u), v_set = dsu.find(v);
         if (u_set == v_set) continue;
 
-        edges.clear();
+        for (auto &neighbors : adj_list) neighbors.clear();
+
         for (int t = 0; t < n; t++)
             if (dsu.find(t) == t && t != v_set) {
                 auto temp = masks[t];
                 if (t == u_set) temp |= masks[v_set];
                 for (int i = 0; i < g; i++)
-                    if (temp[i]) edges.emplace_back(i, t);
+                    if (temp[i]) adj_list[i].emplace_back(t);
             }
 
-        if (get<2>(hopcroft_karp(g, n, edges)) == g) {
+        if (get<2>(hopcroft_karp(g, n, adj_list)) == g) {
             auto [big, small] = dsu.unite(u_set, v_set);
             masks[big] |= masks[small];
             count++;

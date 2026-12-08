@@ -297,53 +297,62 @@ pair<int, vector<int>> gabow(int n, const vector<pair<int, int>> &edges) {
     return {matches, match};
 }
 
-tuple<vector<int>, vector<int>, int> hopcroft_karp(int n, int m, const vector<pair<int, int>> &edges) {
-    vector<int> adj_list(edges.size()), l(n, -1), r(m, -1), degree(n + 1, 0);
-    for (auto [u, v] : edges) degree[u]++;
-    for (int i = 1; i <= n; i++) degree[i] += degree[i - 1];
-    for (auto [u, v] : edges) adj_list[--degree[u]] = v;
-
+tuple<vector<int>, vector<int>, int> hopcroft_karp(int n, int m, const vector<vector<int>> &adj_list) {
+    vector<int> l(n, -1), r(m, -1), unmatched;
     int matches = 0;
-    vector<int> src(n), prev(n);
+    for (int v = 0; v < n; v++) {
+        for (int u : adj_list[v])
+            if (!~r[u]) {
+                l[v] = u;
+                r[u] = v;
+                matches++;
+                break;
+            }
+
+        if (!~l[v] && !adj_list[v].empty()) unmatched.emplace_back(v);
+    }
+
     queue<int> q;
-    for (;;) {
-        fill(src.begin(), src.end(), -1);
-        fill(prev.begin(), prev.end(), -1);
+    vector<int> dist(n, 0);
+    while (!unmatched.empty() && matches < m) {
+        for (int v : unmatched) {
+            q.emplace(v);
+            dist[v] = 1;
+        }
 
-        for (int i = 0; i < n; i++)
-            if (!~l[i]) q.emplace(src[i] = prev[i] = i);
-
-        int temp = matches;
+        bool found = false;
         while (!q.empty()) {
             int v = q.front();
             q.pop();
 
-            if (~l[src[v]]) continue;
-
-            for (int j = degree[v]; j < degree[v + 1]; j++) {
-                int u = adj_list[j];
-
-                if (!~r[u]) {
-                    while (~u) {
-                        r[u] = v;
-                        swap(l[v], u);
-                        v = prev[v];
-                    }
-
-                    matches++;
-                    break;
+            for (int u : adj_list[v])
+                if (!~r[u]) found = true;
+                else if (!dist[r[u]]) {
+                    dist[r[u]] = dist[v] + 1;
+                    q.emplace(r[u]);
                 }
-
-                if (!~prev[r[u]]) {
-                    q.emplace(u = r[u]);
-                    prev[u] = v;
-                    src[u] = src[v];
-                }
-            }
         }
+        if (!found) break;
 
-        if (temp == matches) return {l, r, matches};
+        auto dfs = [&](auto &&self, int v) -> bool {
+            int d = exchange(dist[v], 0) + 1;
+            for (int u : adj_list[v])
+                if (!~r[u] || (dist[r[u]] == d && self(self, r[u]))) {
+                    l[v] = u;
+                    r[u] = v;
+                    return true;
+                }
+            return false;
+        };
+
+        int i = 0;
+        for (int v : unmatched)
+            if (dfs(dfs, v)) matches++;
+            else unmatched[i++] = v;
+        unmatched.resize(i);
+        fill(dist.begin(), dist.end(), 0);
     }
+    return {l, r, matches};
 }
 
 int main() {
@@ -368,7 +377,7 @@ int main() {
         indices[k].emplace_back(i);
     }
 
-    vector<pair<int, int>> edges1;
+    vector<pair<int, int>> edges;
     for (int k1 = 1; k1 <= 7; k1++) {
         int k2 = 15 - k1;
         for (int i : indices[k1])
@@ -377,16 +386,16 @@ int main() {
                 for (auto [a, b] : players[i]) all.emplace_back(a, b);
                 for (auto [a, b] : players[j]) all.emplace_back(a, b);
 
-                vector<pair<int, int>> edges2;
+                vector<vector<int>> adj_list(15);
                 for (int e = 0; e < 15; e++) {
                     auto [a, b] = all[e];
-                    edges2.emplace_back(a, e);
-                    edges2.emplace_back(b, e);
+                    adj_list[a].emplace_back(e);
+                    adj_list[b].emplace_back(e);
                 }
 
-                auto [l, r, matches] = hopcroft_karp(15, 15, edges2);
-                if (matches == 15) edges1.emplace_back(i + 1, j + 1);
+                auto [l, r, matches] = hopcroft_karp(15, 15, adj_list);
+                if (matches == 15) edges.emplace_back(i + 1, j + 1);
             }
     }
-    cout << gabow(n, edges1).first;
+    cout << gabow(n, edges).first;
 }
