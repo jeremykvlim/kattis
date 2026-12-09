@@ -27,12 +27,12 @@ struct KineticTournament {
         return r;
     }
 
-    struct Monoid {
+    struct TournamentNode {
         int t, index;
 
-        Monoid(int t = 1e9, int i = -1) : t(t), index(i) {}
+        TournamentNode(int t = 1e9, int i = -1) : t(t), index(i) {}
 
-        friend Monoid operator+(const Monoid &ml, const Monoid &mr) {
+        friend TournamentNode operator+(const TournamentNode &ml, const TournamentNode &mr) {
             int l = ml.index, r = mr.index;
             if (eval(l) < eval(r)) swap(l, r);
             return {min({ml.t, mr.t, overtake(l, r)}), l};
@@ -40,28 +40,28 @@ struct KineticTournament {
     };
 
     int n;
-    vector<Monoid> ST;
+    vector<TournamentNode> KT;
 
-    KineticTournament(int n, const vector<long long> &a) : n(n), ST(2 * n) {
+    KineticTournament(int n, const vector<long long> &a) : n(n), KT(2 * n) {
         time = 0;
         A = a;
         S = vector<long long>(n, 0);
     }
 
     void pull(int i) {
-        ST[i] = ST[i << 1] + ST[i << 1 | 1];
+        KT[i] = KT[i << 1] + KT[i << 1 | 1];
     }
 
     void point_update(int i) {
-        for (ST[i += n] = {(int) 1e9, ST[i + n].index == i ? -1 : i}; i > 1; i >>= 1) pull(i >> 1);
+        for (KT[i += n] = {(int) 1e9, KT[i + n].index == i ? -1 : i}; i > 1; i >>= 1) pull(i >> 1);
     }
 
     void advance(int t) {
-        for (time = t; ST[1].t <= time;) {
+        for (time = t; KT[1].t <= time;) {
             int i = 1;
             while (i < n) {
-                if (ST[i << 1].t <= time) i = i << 1;
-                else if (ST[i << 1 | 1].t <= time) i = i << 1 | 1;
+                if (KT[i << 1].t <= time) i = i << 1;
+                else if (KT[i << 1 | 1].t <= time) i = i << 1 | 1;
                 else break;
             }
             for (; i; i >>= 1) pull(i);
@@ -69,11 +69,11 @@ struct KineticTournament {
     }
 
     long long top() {
-        return eval(ST[1].index);
+        return eval(KT[1].index);
     }
 
     auto & operator[](int i) {
-        return ST[i];
+        return KT[i];
     }
 };
 

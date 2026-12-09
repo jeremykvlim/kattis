@@ -39,8 +39,9 @@ struct PURQSegmentTree {
 
         Monoid() : value(0), sum(0), pref(0), suff(0) {}
 
-        auto & operator=(const long long &v) {
-            value = sum = pref = suff = v;
+        auto &operator=(const long long &v) {
+            sum = v;
+            value = pref = suff = max(0LL, v);
             return *this;
         }
 

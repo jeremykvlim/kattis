@@ -479,7 +479,7 @@ struct PURQSegmentTree {
         int size;
         modint pref, suff, product;
 
-        Monoid() : size(0), pref(0), suff(0), product(0) {}
+        Monoid() : size(0), pref(0), suff(0), product(1) {}
 
         auto & operator=(const int &v) {
             pref = suff = (product += v);
@@ -527,9 +527,11 @@ struct PURQSegmentTree {
 
     PURQSegmentTree(int n, int m) : n(n), ST(2 * n) {
         p2.resize(m + 1, 1);
-        for (int i = 0; i < m; i++) p2[i + 1] = p2[i] * 2;
-
-        for (int i = 0; i < n; i++) i < m ? (ST[i + n].size = 1) : (ST[i + n].product = 1);
+        for (int i = 0; i < m; i++) {
+            p2[i + 1] = p2[i] * 2;
+            ST[i + n].size = 1;
+            ST[i + n].product = 0;
+        }
         build();
     }
 };

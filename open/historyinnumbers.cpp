@@ -16,11 +16,11 @@ struct RURQSegmentTree {
         }
 
         auto & operator+=(long long v) {
-            if (begin == 2) return *this;
+            if (begin == 2 || left == LLONG_MIN) return *this;
 
             first += v;
             last += v;
-            if (left != LLONG_MIN && left != LLONG_MAX) {
+            if (left != LLONG_MAX) {
                 left += v;
                 right += v;
             }
@@ -29,11 +29,7 @@ struct RURQSegmentTree {
 
         auto & operator+=(const Monoid &monoid) {
             if (left == LLONG_MIN || monoid.begin == 2) return *this;
-            if (monoid.left == LLONG_MIN) {
-                left = LLONG_MIN;
-                return *this;
-            }
-            if (begin == 2) return *this = monoid;
+            if (monoid.left == LLONG_MIN || begin == 2) return *this = monoid;
 
             Monoid m;
             m.first = first;
@@ -59,6 +55,11 @@ struct RURQSegmentTree {
             if (monoid.left != LLONG_MAX) {
                 update(monoid.left);
                 if (monoid.left != monoid.right) update(monoid.right);
+            }
+
+            if (m.left == LLONG_MIN) {
+                m = 0;
+                m.left = LLONG_MIN;
             }
             return *this = m;
         }
