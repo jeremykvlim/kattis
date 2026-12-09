@@ -1,75 +1,26 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-struct PURQSegmentTree {
-    struct Monoid {
-        long long density;
-        char c_l, c_r;
-        int len_l, len_r, len;
+template <typename T>
+struct FenwickTree {
+    vector<T> BIT;
 
-        Monoid(bool empty = false) : density(0), c_l('#'), c_r('#'), len_l(1), len_r(1), len(empty ? 0 : 1) {}
-
-        auto & operator=(const char &c) {
-            density = len_l = len_r = 1;
-            c_l = c_r = c;
-            return *this;
-        }
-
-        friend auto operator+(const Monoid &ml, const Monoid &mr) {
-            if (!ml.len) return mr;
-            if (!mr.len) return ml;
-
-            Monoid monoid;
-            monoid.density = ml.density + mr.density;
-            monoid.c_l = ml.c_l;
-            monoid.c_r = mr.c_r;
-            monoid.len_l = ml.len_l;
-            monoid.len_r = mr.len_r;
-            monoid.len = ml.len + mr.len;
-
-            if (ml.len_l == ml.len && ml.c_l == mr.c_l) monoid.len_l += mr.len_l;
-            if (mr.len_r == mr.len && mr.c_r == ml.c_r) monoid.len_r += ml.len_r;
-            if (ml.c_r == mr.c_l) {
-                monoid.density += (long long) (ml.len_r + mr.len_l) * (ml.len_r + mr.len_l);
-                monoid.density -= (long long) ml.len_r * ml.len_r + (long long) mr.len_l * mr.len_l;
-            }
-            return monoid;
-        }
-    };
-
-    int n;
-    vector<Monoid> ST;
-
-    void pull(int i) {
-        ST[i] = ST[i << 1] + ST[i << 1 | 1];
+    void update(int i, T v) {
+        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
     }
 
-    void build() {
-        for (int i = n - 1; i; i--) pull(i);
+    T pref_sum(int i) {
+        T sum = 0;
+        for (; i; i &= i - 1) sum += BIT[i];
+        return sum;
     }
 
-    void point_update(int i, const char &v) {
-        for (ST[i += n] = v; i > 1; i >>= 1) pull(i >> 1);
+    T range_sum_query(int l, int r) {
+        if (l >= r) return 0;
+        return pref_sum(r) - pref_sum(l);
     }
 
-    Monoid range_query(int l, int r) {
-        Monoid ml, mr;
-        for (l += n, r += n; l < r; l >>= 1, r >>= 1) {
-            if (l & 1) ml = ml + ST[l++];
-            if (r & 1) mr = ST[--r] + mr;
-        }
-
-        return ml + mr;
-    }
-
-    auto & operator[](int i) {
-        return ST[i];
-    }
-
-    PURQSegmentTree(int n, const string &s) : n(n), ST(2 * n) {
-        for (int i = 0; i < s.size(); i++) ST[i + n] = s[i];
-        build();
-    }
+    FenwickTree(int n) : BIT(n, 0) {}
 };
 
 int main() {
@@ -79,8 +30,35 @@ int main() {
     int n, Q;
     string s;
     cin >> n >> Q >> s;
+    s = " " + s;
 
-    PURQSegmentTree st(n, s);
+    auto sq = [](long long x) { return x * x; };
+
+    FenwickTree<long long> fw(n + 1);
+    set<int> boundaries{1};
+    for (int i = 2, l = 1; i <= n + 1; i++)
+        if (i == n + 1 || s[i] != s[i - 1]) {
+            fw.update(l, sq(i - l));
+            boundaries.emplace(i);
+            l = i;
+        }
+
+    auto toggle = [&](int i) {
+        auto it = boundaries.lower_bound(i);
+        int l = *prev(it);
+        if (*it == i) {
+            int r = *next(it);
+            fw.update(l, sq(r - l) - sq(i - l));
+            fw.update(i, -sq(r - i));
+            boundaries.erase(it);
+        } else {
+            int r = *it;
+            fw.update(l, sq(i - l) - sq(r - l));
+            fw.update(i, sq(r - i));
+            boundaries.emplace_hint(it, i);
+        }
+    };
+
     while (Q--) {
         int q;
         cin >> q;
@@ -90,11 +68,17 @@ int main() {
             char c;
             cin >> i >> c;
 
-            st.point_update(i - 1, c);
+            if (s[i] == c) continue;
+            if (i > 1 && (s[i - 1] == s[i]) != (s[i - 1] == c)) toggle(i);
+            if (i < n && (s[i + 1] == s[i]) != (s[i + 1] == c)) toggle(i + 1);
+            s[i] = c;
         } else if (q == 2) {
             int l, r;
             cin >> l >> r;
-            cout << st.range_query(l - 1, r).density << "\n";
+
+            auto il = prev(boundaries.upper_bound(l)), ir = prev(boundaries.upper_bound(r));
+            if (il == ir) cout << sq(r - l + 1) << "\n";
+            else cout << fw.range_sum_query(*il, *ir - 1) + sq(*next(il) - l) + sq(r - *ir + 1) << "\n";
         }
     }
 }

@@ -181,63 +181,33 @@ vector<T> divisors(T n) {
     return divs;
 }
 
-struct PURQSegmentTree {
-    struct Monoid {
-        long long minimum;
-        int sum;
+struct DisjointSets {
+    vector<int> sets;
 
-        Monoid() : minimum(0), sum(0) {}
-
-        auto & operator=(const int &v) {
-            minimum = min(0, v);
-            sum = v;
-            return *this;
+    int find(int v) {
+        while (sets[v] >= 0) {
+            int p = sets[v];
+            if (sets[p] >= 0) sets[v] = sets[p];
+            v = p;
         }
-
-        auto & operator+=(const Monoid &monoid) {
-            minimum = min(minimum, sum + monoid.minimum);
-            sum += monoid.sum;
-            return *this;
-        }
-
-        friend auto operator+(Monoid ml, const Monoid &mr) {
-            ml += mr;
-            return ml;
-        }
-    };
-
-    int n;
-    vector<Monoid> ST;
-
-    void pull(int i) {
-        ST[i] = ST[i << 1] + ST[i << 1 | 1];
+        return v;
     }
 
-    void build() {
-        for (int i = n - 1; i; i--) pull(i);
+    pair<int, int> unite(int u, int v) {
+        int u_set = find(u), v_set = find(v);
+        if (u_set == v_set) return {u_set, -1};
+
+        if (sets[u_set] > sets[v_set]) swap(u_set, v_set);
+        sets[u_set] += sets[v_set];
+        sets[v_set] = u_set;
+        return {u_set, v_set};
     }
 
-    void point_update(int i, const int &v) {
-        for (ST[i += n] = v; i > 1; i >>= 1) pull(i >> 1);
+    int size(int v) {
+        return -sets[find(v)];
     }
 
-    Monoid range_query(int l, int r) {
-        Monoid ml, mr;
-        for (l += n, r += n; l < r; l >>= 1, r >>= 1) {
-            if (l & 1) ml = ml + ST[l++];
-            if (r & 1) mr = ST[--r] + mr;
-        }
-        return ml + mr;
-    }
-
-    auto & operator[](int i) {
-        return ST[i];
-    }
-
-    PURQSegmentTree(int n, const vector<int> &a) : n(n), ST(2 * n) {
-        for (int i = 0; i < a.size(); i++) ST[i + n] = a[i];
-        build();
-    }
+    DisjointSets(int n) : sets(n, -1) {}
 };
 
 int main() {
@@ -278,31 +248,44 @@ int main() {
     }
     sort(sweep.begin(), sweep.end());
 
-    PURQSegmentTree st(n - 1, vector<int>(n - 1, -1));
+    DisjointSets dsu(n);
+    vector<int> rep(n);
+    iota(rep.begin(), rep.end(), 0);
+
+    long long minimum = 1 - n, sum = 1 - n;
     auto actions = LLONG_MAX;
     for (int j = 0; int q : qs) {
         for (; j < sweep.size() && sweep[j].first <= q; j++) {
             int i = sweep[j].second;
             pref_sub += pref[i];
             index_sub += i;
-            st.point_update(i - 1, 1);
+            sum += 2;
+            int v = rep[dsu.find(i - 1)];
+            for (int t = 0; t < 2 && v < n - 1; t++) {
+                auto [big, small] = dsu.unite(v, v + 1);
+                v = rep[big] = max(rep[big], rep[small]);
+                minimum++;
+            }
         }
         int pos = upper_bound(sorted.begin(), sorted.end(), q) - sorted.begin();
-        auto k = total / q - n, delta = pref_add - (long long) q * index_add - 2 * (pref_sub - (long long) q * index_sub) +
-                                        total - pref_sorted[pos] - (long long) q * (n - pos) + count[q];
-
-        int r = n - 1;
+        auto k = total / q - n, delta = pref_add - (long long) q * index_add - 2 * (pref_sub - (long long) q * index_sub) + total - pref_sorted[pos] - (long long) q * (n - pos) + count[q], m = 0LL;
         if (!k) {
+            int r = n - 1;
             for (; r && crates[r] == q; r--);
             if (!r && crates[r] == q) {
                 cout << 0;
                 exit(0);
             }
             delta -= n - 1 - r;
-        }
-        auto [minimum, sum] = st.range_query(0, r);
-        if (k) minimum = min(minimum, sum - k);
-        actions = min(actions, minimum + 2 * delta + q * k * (k + 1));
+
+            auto s = 0LL;
+            for (int i = 1; i <= r; i++) {
+                s += pref[i] < (long long) q * i ? 1 : -1;
+                m = min(m, s);
+            }
+        } else m = min(minimum, sum - k);
+
+        actions = min(actions, m + 2 * delta + q * k * (k + 1));
     }
     cout << actions;
 }
