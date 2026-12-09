@@ -71,6 +71,7 @@ int main() {
 
         g += gi;
         st.point_update(4e5 - gi - bi, gi + bi);
-        cout << (g > st[1].even ? 'G' : (g < st[1].even ? 'B' : 'S')) << "\n" << flush;
+        auto even = st[1].even;
+        cout << (g > even ? 'G' : (g < even ? 'B' : 'S')) << "\n" << flush;
     }
 }

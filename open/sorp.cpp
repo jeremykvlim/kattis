@@ -22,7 +22,7 @@ struct FenwickTree {
 
     int upper_bound(T k) {
         int i = 0;
-        for (int m = bit_ceil(BIT.size()); m; m >>= 1)
+        for (int m = bit_floor(BIT.size() - 1); m; m >>= 1)
             if (i + m < BIT.size() && BIT[i + m] <= k) {
                 i += m;
                 k -= BIT[i];

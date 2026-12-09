@@ -543,9 +543,9 @@ int main() {
     deduped.erase(unique(deduped.begin(), deduped.end()), deduped.end());
     n = deduped.size();
 
-    PURQSegmentTree st(n);
+    PURQSegmentTree st(bit_ceil((unsigned) n));
     for (int ai : a) {
         st.point_update(lower_bound(deduped.begin(), deduped.end(), ai, greater<>()) - deduped.begin(), ai);
-        cout << st.range_query(0, n).sum << "\n";
+        cout << st[1].sum << "\n";
     }
 }

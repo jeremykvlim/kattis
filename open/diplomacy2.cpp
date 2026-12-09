@@ -3,22 +3,19 @@ using namespace std;
 
 struct PURQSegmentTree {
     struct Monoid {
-        int count, pos, neg;
+        int value, count;
 
-        Monoid() : count(0), pos(0), neg(0) {}
+        Monoid() : value(0), count(0) {}
 
         auto & operator=(const pair<int, int> &v) {
+            value = (v.first & 1) * v.second;
             count = v.first;
-            pos = (v.first & 1) * v.second;
-            neg = -pos;
             return *this;
         }
 
         auto & operator+=(const Monoid &monoid) {
+            value = (monoid.count & 1 ? -value : value) + monoid.value;
             count += monoid.count;
-            int temp1 = (monoid.count & 1 ? neg : pos) + monoid.pos, temp2 = (monoid.count & 1 ? pos : neg) + monoid.neg;
-            pos = temp1;
-            neg = temp2;
             return *this;
         }
 
@@ -231,6 +228,6 @@ int main() {
             update(temp, -1);
             update(su, 1);
             update(sv, 1);
-        } else cout << st[1].pos << "\n" << flush;
+        } else cout << st[1].value << "\n" << flush;
     }
 }

@@ -1,54 +1,23 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-struct PURQSegmentTree {
-    struct Monoid {
-        long long value;
+template <typename T>
+struct FenwickTree {
+    vector<T> BIT;
+    function<T(T, T)> f;
+    T unit;
 
-        Monoid() : value(-1e18) {}
-
-        auto & operator=(const long long &v) {
-            value = v;
-            return *this;
-        }
-
-        auto & operator+=(const Monoid &monoid) {
-            value = max(value, monoid.value);
-            return *this;
-        }
-
-        friend auto operator+(Monoid ml, const Monoid &mr) {
-            ml += mr;
-            return ml;
-        }
-    };
-
-    int n;
-    vector<Monoid> ST;
-
-    void pull(int i) {
-        ST[i] = ST[i << 1] + ST[i << 1 | 1];
+    void update(int i, T v) {
+        for (; i && i < BIT.size(); i += i & -i) BIT[i] = f(BIT[i], v);
     }
 
-    void point_update(int i, const long long &v) {
-        for (ST[i += n] = v; i > 1; i >>= 1) pull(i >> 1);
+    T range_query(int i) {
+        T v = unit;
+        for (; i; i &= i - 1) v = f(v, BIT[i]);
+        return v;
     }
 
-    Monoid range_query(int l, int r) {
-        Monoid ml, mr;
-        for (l += n, r += n; l < r; l >>= 1, r >>= 1) {
-            if (l & 1) ml = ml + ST[l++];
-            if (r & 1) mr = ST[--r] + mr;
-        }
-
-        return ml + mr;
-    }
-
-    auto & operator[](int i) {
-        return ST[i];
-    }
-
-    PURQSegmentTree(int n) : n(n), ST(2 * n) {}
+    FenwickTree(int n, function<T(T, T)> func, T unit) : BIT(n, unit), f(move(func)), unit(unit) {}
 };
 
 int main() {
@@ -71,20 +40,18 @@ int main() {
     times.erase(unique(times.begin(), times.end()), times.end());
     int k = times.size();
 
-    PURQSegmentTree st(k);
-    vector<long long> dp1(m + 1, -1e18), dp2(k, -1e18);
-    int i = lower_bound(times.begin(), times.end(), 0) - times.begin();
-    dp1[0] = dp2[i] = 0;
-    st.point_update(i, 0);
+    FenwickTree<long long> fw(k + 1, [](auto x, auto y) { return max(x, y); }, -1e18);
+    vector<long long> dp(m + 1, -1e18);
+    dp[0] = 0;
+    fw.update(lower_bound(times.begin(), times.end(), 0) - times.begin() + 1, 0);
     for (auto [c, t] : customers) {
-        i = upper_bound(times.begin(), times.end(), t - p[c]) - times.begin();
-        auto v = max(st.range_query(0, i).value, dp1[c]) + 1;
+        int i = upper_bound(times.begin(), times.end(), t - p[c]) - times.begin();
+        auto v = max(fw.range_query(i), dp[c]) + 1;
         if (v < 0) continue;
 
         i = lower_bound(times.begin(), times.end(), t + r[c]) - times.begin();
-        dp1[c] = max(dp1[c], v);
-        dp2[i] = max(dp2[i], v);
-        st.point_update(i, dp2[i]);
+        dp[c] = max(dp[c], v);
+        fw.update(i + 1, v);
     }
-    cout << *max_element(dp1.begin(), dp1.end());
+    cout << *max_element(dp.begin(), dp.end());
 }
