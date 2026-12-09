@@ -45,16 +45,16 @@ struct RURQSegmentTree {
     }
 
     void push_down(int l, int r) {
-        for (int b = h; b; b--) {
-            if (((l >> b) << b) != l) push(l >> b);
-            if (((r >> b) << b) != r) push((r - 1) >> b);
+        for (int lb = countr_zero((unsigned) l), rb = countr_zero((unsigned) r), b = h; b > min(lb, rb); b--) {
+            if (b > lb) push(l >> b);
+            if (b > rb && (b <= lb || l >> b != (r - 1) >> b)) push((r - 1) >> b);
         }
     }
 
     void pull_up(int l, int r) {
-        for (int b = 1; b <= h; b++) {
-            if (((l >> b) << b) != l) pull(l >> b);
-            if (((r >> b) << b) != r) pull((r - 1) >> b);
+        for (int lb = countr_zero((unsigned) l), rb = countr_zero((unsigned) r), b = min(lb, rb) + 1; b <= h; b++) {
+            if (b > lb) pull(l >> b);
+            if (b > rb && (b <= lb || l >> b != (r - 1) >> b)) pull((r - 1) >> b);
         }
     }
 

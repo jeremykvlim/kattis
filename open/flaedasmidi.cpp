@@ -8,33 +8,24 @@ int main() {
     int n, m;
     cin >> n >> m;
 
-    int k = bit_ceil((unsigned) m);
+    int k = bit_ceil((unsigned) m), v = n + m + 1;
     vector<int> slots(k);
-    iota(slots.begin(), slots.end(), n + m + 1);
+    iota(slots.begin(), slots.begin() + n, 1);
+    for (int i = m; i < k; i++) slots[i] = v++;
 
-    int u = slots[k - 1] + 1;
     vector<pair<int, int>> pipes;
-    vector<vector<int>> dp(2 * k);
-    for (int i = 0; i < k; i++) dp[i + k].emplace_back(slots[i]);
-
-    auto merge = [&](const vector<int> &l, const vector<int> &r) -> vector<int> {
-        if (l.empty() || r.empty()) return {};
-        vector<int> p;
-        for (int i = 0; i < l.size(); i++) {
-            int v = u++;
-            pipes.emplace_back(l[i], v);
-            pipes.emplace_back(r[i], v);
-            p.emplace_back(u++);
-            pipes.emplace_back(v, p.back());
-            p.emplace_back(u++);
-            pipes.emplace_back(v, p.back());
+    for (int h = 1; h < k; h <<= 1)
+        for (int l = 0; l < k; l += 2 * h) {
+            int r = l + 2 * h;
+            if (!(l < n && n < r) && !(l < m && m < r)) continue;
+            for (int i = l; i < l + h; i++) {
+                int u = v++;
+                if (slots[i]) pipes.emplace_back(slots[i], u);
+                if (slots[i + h]) pipes.emplace_back(slots[i + h], u);
+                slots[i] = slots[i + h] = u;
+            }
         }
-        return p;
-    };
-    for (int i = k - 1; i; i--) dp[i] = merge(dp[i << 1], dp[i << 1 | 1]);
-    for (int i = 0; i < n; i++) pipes.emplace_back(i + 1, slots[i]);
-    for (int i = 0; i < m; i++) pipes.emplace_back(dp[1][i], i + n + 1);
-    for (int i = m; i < k; i++) pipes.emplace_back(dp[1][i], slots[i]);
-    cout << u - 1 << " " << pipes.size() << "\n";
+    for (int i = 0; i < k; i++) pipes.emplace_back(slots[i], i + n + 1);
+    cout << v - 1 << " " << pipes.size() << "\n";
     for (auto [a, b] : pipes) cout << a << " " << b << "\n";
 }

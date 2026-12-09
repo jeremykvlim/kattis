@@ -4,9 +4,9 @@ using namespace std;
 struct RURQSegmentTree {
     struct Monoid {
         array<long long, 7> sums;
-        long long count, sum_i, sum_sq, first;
+        long long count, sum_i, sum_sq, last;
 
-        Monoid() : sums{}, count(0), sum_i(0), sum_sq(0), first(0) {}
+        Monoid() : sums{}, count(0), sum_i(0), sum_sq(0), last(0) {}
 
         auto & operator+=(const Monoid &monoid) {
             sums[0] += monoid.sums[0];
@@ -15,10 +15,10 @@ struct RURQSegmentTree {
             sums[3] += monoid.sums[3];
             sums[6] += monoid.sums[6];
 
-            if (!count && monoid.count) {
+            if (monoid.count) {
                 sums[4] = monoid.sums[4];
                 sums[5] = monoid.sums[5];
-                first = monoid.first;
+                last = monoid.last;
             }
 
             count += monoid.count;
@@ -45,14 +45,14 @@ struct RURQSegmentTree {
         for (int i = n - 1; i; i--) pull(i);
     }
 
-    void apply(int i, long long c0, long long c1, int b) {
-        ST[i].sums[6] += c0 * ST[i].sums[b ^ 1] + c1 * ST[i].sums[(b ^ 1) + 2];
-        ST[i].sums[b] += c0 * ST[i].count + c1 * ST[i].sum_i;
-        ST[i].sums[b + 2] += c0 * ST[i].sum_i + c1 * ST[i].sum_sq;
-        ST[i].sums[b + 4] += c0 + c1 * ST[i].first;
+    void apply(int i, long long c0, long long c1, int bit) {
+        ST[i].sums[6] += c0 * ST[i].sums[bit ^ 1] + c1 * ST[i].sums[(bit ^ 1) + 2];
+        ST[i].sums[bit] += c0 * ST[i].count + c1 * ST[i].sum_i;
+        ST[i].sums[bit + 2] += c0 * ST[i].sum_i + c1 * ST[i].sum_sq;
+        ST[i].sums[bit + 4] += c0 + c1 * ST[i].last;
         if (i < n) {
-            lazy[i][b] += c0;
-            lazy[i][b + 2] += c1;
+            lazy[i][bit] += c0;
+            lazy[i][bit + 2] += c1;
         }
     }
 
@@ -72,39 +72,43 @@ struct RURQSegmentTree {
     }
 
     void push_down(int l, int r) {
-        for (int b = h; b; b--) {
-            if (((l >> b) << b) != l) push(l >> b);
-            if (((r >> b) << b) != r) push((r - 1) >> b);
+        for (int lb = countr_zero((unsigned) l), rb = countr_zero((unsigned) r), b = h; b > min(lb, rb); b--) {
+            if (b > lb) push(l >> b);
+            if (b > rb && (b <= lb || l >> b != (r - 1) >> b)) push((r - 1) >> b);
         }
     }
 
     void pull_up(int l, int r) {
-        for (int b = 1; b <= h; b++) {
-            if (((l >> b) << b) != l) pull(l >> b);
-            if (((r >> b) << b) != r) pull((r - 1) >> b);
+        for (int lb = countr_zero((unsigned) l), rb = countr_zero((unsigned) r), b = min(lb, rb) + 1; b <= h; b++) {
+            if (b > lb) pull(l >> b);
+            if (b > rb && (b <= lb || l >> b != (r - 1) >> b)) pull((r - 1) >> b);
         }
     }
 
-    void point_update(int p, long long c0, long long c1, int b) {
-        range_update(p - 1, p, c0, c1, b);
+    void point_update(int p, long long c0, long long c1, int bit) {
+        p += n;
+        for (int b = h; b; b--) push(p >> b);
+        for (apply(p, c0, c1, bit); p > 1; p >>= 1) pull(p >> 1);
     }
 
-    void range_update(int l, int r, long long c0, long long c1, int b) {
+    void range_update(int l, int r, long long c0, long long c1, int bit) {
         l += n;
         r += n;
         push_down(l, r);
 
         int temp_l = l, temp_r = r;
         for (; l < r; l >>= 1, r >>= 1) {
-            if (l & 1) apply(l++, c0, c1, b);
-            if (r & 1) apply(--r, c0, c1, b);
+            if (l & 1) apply(l++, c0, c1, bit);
+            if (r & 1) apply(--r, c0, c1, bit);
         }
 
         pull_up(temp_l, temp_r);
     }
 
     Monoid point_query(int p) {
-        return range_query(p, p + 1);
+        p += n;
+        for (int b = h; b; b--) push(p >> b);
+        return ST[p];
     }
 
     Monoid range_query(int l, int r) {
@@ -121,47 +125,75 @@ struct RURQSegmentTree {
         return ml + mr;
     }
 
-    array<long long, 4> prefix_query(long long c, long long extra_v, long long extra_h) {
-        array<long long, 4> a{0, 0, ST[1].sums[4], ST[1].sums[5]};
-        long long sum_v = 0, sum_h = 0, sum_both = 0, base = extra_v * extra_h, v = 0, h = 0;
-        int i = 1, l = 0, r = n;
-        while (i < n) {
-            push(i);
+    template <typename F>
+    int min_left(int r, F valid) {
+        if (!r) return 0;
 
-            int m = l + (r - l) / 2;
-            auto cost = sum_both + ST[i << 1].sums[6] +
-                        extra_v * (sum_h + ST[i << 1].sums[1]) +
-                        extra_h * (sum_v + ST[i << 1].sums[0]) +
-                        (base - (ST[i << 1 | 1].sums[4] + extra_v) * (ST[i << 1 | 1].sums[5] + extra_h)) * m;
+        r += n;
+        for (int b = h; b; b--) push((r - 1) >> b);
 
-            if (c < cost) {
-                v = ST[i << 1 | 1].sums[4];
-                h = ST[i << 1 | 1].sums[5];
-                i <<= 1;
-                r = m;
-            } else {
-                sum_v += ST[i << 1].sums[0];
-                sum_h += ST[i << 1].sums[1];
-                sum_both += ST[i << 1].sums[6];
-                a = {m, cost, ST[i << 1 | 1].sums[4], ST[i << 1 | 1].sums[5]};
-                (i <<= 1) |= 1;
-                l = m;
+        Monoid monoid;
+        do {
+            for (r--; r > 1 && (r & 1); r >>= 1);
+
+            auto m = ST[r] + monoid;
+            if (!valid(m)) {
+                while (r < n) {
+                    push(r);
+                    r = r << 1 | 1;
+
+                    m = ST[r] + monoid;
+                    if (valid(m)) {
+                        monoid = m;
+                        r--;
+                    }
+                }
+                return r + 1 - n;
             }
-        }
 
-        auto cost = sum_both + ST[i].sums[6] +
-                    extra_v * (sum_h + ST[i].sums[1]) +
-                    extra_h * (sum_v + ST[i].sums[0]) +
-                    (base - (v + extra_v) * (h + extra_h)) * (l + 1);
+            monoid = m;
+        } while ((r & -r) != r);
 
-        if (c >= cost) a = {l + 1, cost, v, h};
-        return a;
+        return 0;
+    }
+
+    template <typename F>
+    int max_right(int l, F valid) {
+        if (l == n) return n;
+
+        l += n;
+        for (int b = h; b; b--) push(l >> b);
+
+        Monoid monoid;
+        do {
+            for (; !(l & 1); l >>= 1);
+
+            auto m = monoid + ST[l];
+            if (!valid(m)) {
+                while (l < n) {
+                    push(l);
+                    l <<= 1;
+
+                    m = monoid + ST[l];
+                    if (valid(m)) {
+                        monoid = m;
+                        l++;
+                    }
+                }
+                return l - n;
+            }
+
+            monoid = m;
+            l++;
+        } while ((l & -l) != l);
+
+        return n;
     }
 
     RURQSegmentTree(int n) : n(n), h(__lg(n)), ST(2 * n), lazy(n, {0, 0, 0, 0}) {
         for (int i = 0; i < n; i++) {
             ST[i + n].count = 1;
-            ST[i + n].sum_i = ST[i + n].first = i + 1;
+            ST[i + n].sum_i = ST[i + n].last = i + 1;
             ST[i + n].sum_sq = (long long) (i + 1) * (i + 1);
         }
         build();
@@ -187,7 +219,7 @@ int main() {
     auto handle_gap = [&](int l, int sgn, bool b) {
         int len = l / 2;
         if (len) st.range_update(0, len, sgn * (l + 2), -2 * sgn, b);
-        if (l & 1) st.point_update(len + 1, sgn, 0, b);
+        if (l & 1) st.point_update(len, sgn, 0, b);
     };
 
     set<int> v, h;
@@ -267,15 +299,18 @@ int main() {
             cin >> c;
 
             long long extra_v = v.empty() ? n : 0, extra_h = h.empty() ? m : 0;
-            auto [i, cost, v1, h1] = st.prefix_query(c, extra_v, extra_h);
-            long long a1 = (v1 + extra_v) * (h1 + extra_h), a2;
-            if (i + 2 > k) a2 = extra_v * extra_h;
-            else {
-                auto monoid = st.point_query(i + 1);
-                auto v2 = monoid.sums[0], h2 = monoid.sums[1];
-                a2 = (v2 + extra_v) * (h2 + extra_h);
+            auto cost = [&](const auto &monoid) {
+                auto v1 = monoid.sums[4], h1 = monoid.sums[5];
+                return monoid.sums[6] - monoid.count * v1 * h1 + extra_v * (monoid.sums[1] - monoid.count * h1) + extra_h * (monoid.sums[0] - monoid.count * v1);
+            };
+            int r = st.max_right(0, [&](const auto &monoid) { return cost(monoid) <= c; });
+            auto monoid = st.range_query(0, r);
+            auto a1 = (monoid.sums[4] + extra_v) * (monoid.sums[5] + extra_h), a2 = extra_v * extra_h;
+            if (r < k) {
+                auto b = st.point_query(r);
+                a2 = (b.sums[0] + extra_v) * (b.sums[1] + extra_h);
             }
-            cout << total - a1 + min(a1 - a2, (c - cost) / (i + 1)) << "\n";
+            cout << total - a1 + min(a1 - a2, (c - cost(monoid)) / r) << "\n";
         }
     }
 }
