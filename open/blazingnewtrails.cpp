@@ -114,7 +114,7 @@ int main() {
     }
 
     vector<array<int, 3>> edges, special_nonspecial;
-    for (int i = 0; i < m; i++) {
+    while (m--) {
         int a, b, c;
         cin >> a >> b >> c;
 
@@ -150,7 +150,7 @@ int main() {
             }
         }
 
-    if (components != 1 || W < 0 || W > costs.size()) {
+    if (components != 1 || !(0 <= W & W <= costs.size())) {
         cout << -1;
         exit(0);
     }
