@@ -16,10 +16,6 @@ struct PersistentSegmentTree {
             ml += mr;
             return ml;
         }
-
-        friend auto operator+(const Monoid &monoid, const int &v) {
-            return Monoid(monoid.sum + v);
-        }
     };
 
     int n;
@@ -121,7 +117,6 @@ int main() {
             cin >> xraw >> praw;
 
             int x = xraw ^ last, p = praw ^ last;
-
             auto it_l = split(p - 1), it_r = split(p - 1 + k[x]);
             intervals.erase(it_l, it_r);
             auto it = intervals.emplace(p - 1, tuple{x, p, (int) roots[x].size() - 1, true}).first;

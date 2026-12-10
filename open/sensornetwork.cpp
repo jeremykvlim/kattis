@@ -2,111 +2,70 @@
 using namespace std;
 
 template <typename T>
-struct AntiMonopolyTree {
-    vector<int> parent, size;
+struct BottleneckTree {
+    vector<int> parent;
     vector<T> weight;
     multiset<T> weights;
 
-    AntiMonopolyTree(int n) : parent(n, -1), size(n, 1), weight(n, numeric_limits<T>::max()) {}
+    BottleneckTree(int n) : parent(n, -1), weight(n, numeric_limits<T>::max()) {}
 
-    pair<T, int> path_max(int u, int v) {
-        upward_maintain(u);
-        upward_maintain(v);
+    void rotate(int v) {
+        int p = parent[v];
+        swap(weight[v], weight[p]);
+        parent[v] = parent[p];
+        parent[p] = v;
+    }
 
-        T max_w = numeric_limits<T>::min();
-        int t = -1;
-        while (u != v) {
-            if (size[u] > size[v]) swap(u, v);
-            if (weight[u] == numeric_limits<T>::max()) return {numeric_limits<T>::max(), -1};
-            if (max_w < weight[u]) {
-                max_w = weight[u];
-                t = u;
+    void skip(int v) {
+        int p = parent[v];
+        parent[v] = parent[p];
+    }
+
+    int access(int v) {
+        int root = v;
+        while (~parent[v]) {
+            int p = parent[v], g = parent[p];
+            root = p;
+
+            if (weight[v] <= weight[p]) rotate(v);
+            else {
+                if (weight[p] > weight[g]) skip(p);
+                else if (weight[g] <= weight[v]) rotate(p);
+                skip(v);
             }
-            u = parent[u];
         }
-        return {max_w, t};
+        return root;
     }
 
     bool connected(int u, int v) {
-        return u == v || path_max(u, v).second != -1;
+        if (u == v) return true;
+        access(u);
+        return access(v) == u;
     }
 
-    void upward_maintain(int v) {
-        while (~parent[v]) {
-            int p = parent[v];
-            if (3 * size[v] <= 2 * size[p]) {
-                v = p;
-                continue;
+    T add(int u, int v, T w) {
+        if (u == v) return w;
+
+        if (connected(u, v)) {
+            if (w < weight[u]) {
+                weights.erase(weights.find(weight[u]));
+                weights.emplace(w);
+                swap(w, weight[u]);
             }
-
-            size[p] -= size[v];
-            parent[v] = parent[p];
-            if (weight[v] < weight[p]) {
-                size[v] += size[p];
-                swap(weight[v], weight[p]);
-                parent[p] = v;
-            }
+            return w;
         }
-    }
 
-    int root(int v) {
-        while (~parent[v]) v = parent[v];
-        return v;
-    }
-
-    void cut(int v) {
-        for (int p = parent[v]; ~p; p = parent[p]) size[p] -= size[v];
-        parent[v] = -1;
-        weight[v] = numeric_limits<T>::max();
-    }
-
-    bool add(int u, int v, T w) {
-        if (u == v) return false;
-
-        auto [max_w, t] = path_max(u, v);
-        bool merged = max_w == numeric_limits<T>::max();
-        if (!merged) {
-            if (w >= max_w) return false;
-            weights.erase(weights.find(max_w));
-            cut(t);
-        }
+        parent[u] = v;
+        weight[u] = w;
         weights.emplace(w);
-
-        int du = 0, dv = 0;
-        while (~u && ~v) {
-            if (w >= weight[u]) {
-                int p = parent[u];
-                if (~p) size[p] += du;
-                u = p;
-            } else if (w >= weight[v]) {
-                int p = parent[v];
-                if (~p) size[p] += dv;
-                v = p;
-            } else {
-                if (size[u] > size[v]) {
-                    swap(u, v);
-                    swap(du, dv);
-                }
-
-                du -= size[u];
-                dv += size[u];
-                size[v] += size[u];
-                w = exchange(weight[u], w);
-                u = exchange(parent[u], v);
-                if (~u) size[u] += du;
-            }
-        }
-
-        if (~v)
-            for (v = parent[v]; ~v; v = parent[v]) size[v] += dv;
-        return merged;
+        return numeric_limits<T>::max();
     }
 
     bool remove(int u, int v, T w) {
-        auto [max_w, t] = path_max(u, v);
-        if (max_w != w) return false;
+        if (u == v || !connected(u, v) || weight[u] != w) return false;
 
-        cut(t);
+        parent[u] = -1;
+        weight[u] = numeric_limits<T>::max();
         weights.erase(weights.find(w));
         return true;
     }
@@ -125,11 +84,11 @@ int main() {
         for (auto &[w, a, b] : edges) cin >> a >> b >> w;
         sort(edges.rbegin(), edges.rend());
 
-        AntiMonopolyTree<int> amt(n);
+        BottleneckTree<int> bt(n);
         int margin = INT_MAX, count = 0;
         for (auto [w, u, v] : edges) {
-            count += amt.add(u, v, w);
-            if (count == n - 1) margin = min(margin, *amt.weights.rbegin() - w);
+            count += (bt.add(u, v, w) == INT_MAX);
+            if (count == n - 1) margin = min(margin, *bt.weights.rbegin() - w);
         }
         cout << margin << "\n";
     }
