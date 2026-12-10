@@ -147,20 +147,16 @@ int main() {
 
     for (auto [q, a, b, w] : events) {
         if (q == 'S') {
-            if (a == b) {
-                cout << "1\n";
-                continue;
-            }
-
             cout << (bt.path_max(a, b) <= (long long) w * k + m - 1) << "\n";
             continue;
         }
 
+        auto &[u, v, c] = edges[a];
         auto temp = weight(a);
-        auto max_w = q == 'R' ? numeric_limits<long long>::max() : bt.path_max(edges[a][0], edges[a][1]);
-        edges[a][2] = b;
-        if (q == 'R') bt.add(edges[a][0], edges[a][1], weight(a));
-        else if (max_w == temp) {
+        c = b;
+
+        if (q == 'R') bt.add(u, v, weight(a));
+        else if (bt.path_max(u, v) == temp) {
             bt.reset();
             for (int i : candidates) bt.add(edges[i][0], edges[i][1], weight(i));
         }

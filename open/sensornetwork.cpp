@@ -87,7 +87,7 @@ int main() {
         BottleneckTree<int> bt(n);
         int margin = INT_MAX, count = 0;
         for (auto [w, u, v] : edges) {
-            count += (bt.add(u, v, w) == INT_MAX);
+            count += bt.add(u, v, w) == INT_MAX;
             if (count == n - 1) margin = min(margin, *bt.weights.rbegin() - w);
         }
         cout << margin << "\n";
