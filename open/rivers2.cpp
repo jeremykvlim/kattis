@@ -132,21 +132,6 @@ struct HierarchicalBitset {
         }
         c = n;
     }
-
-    void build() {
-        if (n & 63) bits[0].back() &= (1ULL << (n & 63)) - 1;
-
-        c = 0;
-        for (auto w : bits[0]) c += popcount(w);
-
-        for (int h = 1; h < bits.size(); h++) {
-            auto &b = bits[h];
-            const auto &a = bits[h - 1];
-            fill(b.begin(), b.end(), 0ULL);
-            for (int i = 0; i < a.size(); i++)
-                if (a[i]) b[i >> 6] |= 1ULL << (i & 63);
-        }
-    }
 };
 
 struct RURQSegmentTree {
