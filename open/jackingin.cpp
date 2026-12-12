@@ -16,23 +16,26 @@ int main() {
         pos[i] = (s - j + n) % n;
     }
 
-    set<int> s;
+    int l = 0, count = 0;
+    vector<bool> active(q, false);
     vector<long long> time(q);
     vector<vector<int>> sweep(n);
     auto now = 0LL;
-    for (int i = 0, p = 0; i < q || !s.empty();) {
-        if (s.empty() && now < t[i]) now = t[i];
+    for (int i = 0, p = 0; i < q || count;) {
+        if (!count) now = max(now, (long long) t[i]);
 
         for (; i < q && now >= t[i]; i++) {
             sweep[pos[i]].emplace_back(i);
-            s.emplace(i);
+            active[i] = true;
+            count++;
         }
 
         if (!sweep[p].empty()) {
             auto end = now;
             for (int j : sweep[p]) {
                 time[j] = now - t[j];
-                s.erase(j);
+                active[j] = false;
+                count--;
                 end = max(end, now + d[j]);
             }
             sweep[p].clear();
@@ -43,11 +46,13 @@ int main() {
                     end = max(end, (long long) t[i] + d[i]);
                 } else {
                     sweep[pos[i]].emplace_back(i);
-                    s.emplace(i);
+                    active[i] = true;
+                    count++;
                 }
             now = end;
         } else {
-            int next = pos[*s.begin()], dist = abs(next - p);
+            for (; !active[l]; l++);
+            int next = pos[l], dist = abs(next - p);
             now += min(dist, n - dist);
             p = next;
         }

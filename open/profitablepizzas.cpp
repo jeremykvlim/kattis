@@ -13,22 +13,21 @@ int main() {
     sort(delivs.rbegin(), delivs.rend());
 
     auto money = 0LL;
-    multiset<int> payments;
     int curr = 1e9;
+    priority_queue<int> pq;
     auto deliver = [&](int t) {
-        while (!payments.empty() && curr > t) {
-            money += *payments.rbegin();
-            payments.erase(prev(payments.end()));
+        while (!pq.empty() && curr > t) {
+            money += pq.top();
+            pq.pop();
             curr--;
         }
     };
 
     for (auto [t, d] : delivs) {
         deliver(t);
-        payments.emplace(d);
+        pq.emplace(d);
         curr = t;
     }
     deliver(0);
-
     cout << money;
 }

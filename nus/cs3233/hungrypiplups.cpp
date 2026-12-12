@@ -9,11 +9,6 @@ struct FenwickTree {
         for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
     }
 
-    void update(int l, int r, T v) {
-        update(l, v);
-        update(r, -v);
-    }
-
     T pref_sum(int i) {
         T sum = 0;
         for (; i; i &= i - 1) sum += BIT[i];
