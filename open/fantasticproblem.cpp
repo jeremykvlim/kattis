@@ -1,6 +1,139 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+struct HierarchicalBitset {
+    int n, c;
+    vector<vector<unsigned long long>> bits;
+
+    HierarchicalBitset(int n, bool full = false) : n(n), c(0) {
+        int m = n;
+        do {
+            m = (m >> 6) + !!(m & 63);
+            bits.emplace_back(m, 0);
+        } while (m > 1);
+        if (full) set();
+    }
+
+    bool test(int i) const {
+        return (bits[0][i >> 6] >> (i & 63)) & 1;
+    }
+
+    bool operator[](int i) const {
+        return test(i);
+    }
+
+    bool insert(int i) {
+        if (test(i)) return false;
+        c++;
+        for (auto &b : bits) {
+            auto &w = b[i >> 6];
+            auto temp = w;
+            w |= 1ULL << (i & 63);
+            if (temp) break;
+            i >>= 6;
+        }
+        return true;
+    }
+
+    bool erase(int i) {
+        if (!test(i)) return false;
+        c--;
+        for (auto &b : bits) {
+            auto &w = b[i >> 6];
+            w &= ~(1ULL << (i & 63));
+            if (w) break;
+            i >>= 6;
+        }
+        return true;
+    }
+
+    void set(int i, bool v = true) {
+        if (v) insert(i);
+        else erase(i);
+    }
+
+    void flip(int i) {
+        set(i, !test(i));
+    }
+
+    int ceil(int i) const {
+        for (int h = 0; h < bits.size() && (i >> 6) < bits[h].size(); h++) {
+            auto w = bits[h][i >> 6] & (~0ULL << (i & 63));
+            if (!w) {
+                i = (i >> 6) + 1;
+                continue;
+            }
+
+            i = (i & ~63) + countr_zero(w);
+            for (int j = h - 1; ~j; j--) i = (i << 6) + countr_zero(bits[j][i]);
+            return i;
+        }
+        return n;
+    }
+
+    int floor(int i) const {
+        for (int h = 0; h < bits.size() && i >= 0; h++) {
+            auto w = bits[h][i >> 6] & (~0ULL >> (63 - (i & 63)));
+            if (!w) {
+                i = (i >> 6) - 1;
+                continue;
+            }
+
+            i = (i & ~63) + 63 - countl_zero(w);
+            for (int j = h - 1; ~j; j--) i = (i << 6) + 63 - countl_zero(bits[j][i]);
+            return i;
+        }
+        return -1;
+    }
+
+    int find_next(int i) const {
+        return i >= n - 1 ? n : ceil(i + 1);
+    }
+
+    int find_prev(int i) const {
+        return floor(i - 1);
+    }
+
+    int find_first() const {
+        return ceil(0);
+    }
+
+    int find_last() const {
+        return floor(n - 1);
+    }
+
+    int count() const {
+        return c;
+    }
+
+    bool none() const {
+        return !c;
+    }
+
+    bool any() const {
+        return !!c;
+    }
+
+    bool any(int l, int r) const {
+        return ceil(l) < r;
+    }
+
+    void clear() {
+        for (auto &b : bits) fill(b.begin(), b.end(), 0ULL);
+        c = 0;
+    }
+
+    void set() {
+        int m = n;
+        for (auto &b : bits) {
+            fill(b.begin(), b.end(), ~0ULL);
+            if (m & 63) b.back() = (1ULL << (m & 63)) - 1;
+            m = b.size();
+        }
+        c = n;
+    }
+};
+
 struct RURQSegmentTree {
     struct Monoid {
         long long value, freq;
@@ -155,47 +288,71 @@ int main() {
         return pfs;
     };
 
-    vector<set<int>> indices(1e5 + 1);
+    vector<pair<int, int>> queries(m), coords;
+    vector<vector<int>> ranks(n + m);
+    vector<array<int, 3>> pairs;
     for (int i = 1; i <= n; i++)
-        for (int pf : factorize(v[i])) indices[pf].emplace(i);
+        for (int pf : factorize(v[i])) pairs.push_back({pf, i, i - 1});
+
+    for (int i = 0; i < m; i++) {
+        auto &[a, b] = queries[i];
+        cin >> a >> b;
+
+        for (int pf : factorize(b)) pairs.push_back({pf, a, i + n});
+    }
+
+    sort(pairs.begin(), pairs.end());
+    for (auto [pf, a, i] : pairs) {
+        if (coords.empty() || coords.back() != make_pair(pf, a)) coords.emplace_back(pf, a);
+        ranks[i].emplace_back(coords.size() - 1);
+    }
+
+    vector<int> seen(n + 1);
+    iota(seen.begin() + 1, seen.end(), 0);
+
+    HierarchicalBitset bs(coords.size());
+    for (int i = 0; i < n; i++)
+        for (int j : ranks[i]) bs.insert(j);
 
     auto update = [&](int sl, int sr, int d) {
         int l = max(sr - k, 0), r = min(sl, n - k + 1);
         if (l < r) st.range_update(l, r, d);
     };
 
-    for (int p = 2; p <= 1e5; p++)
-        if (!indices[p].empty()) {
-            int prev = -1;
-            for (int i : indices[p]) {
-                if (~prev) update(prev, i, 1);
-                prev = i;
-            }
+    for (int i = 0, prev_pf = 0, prev = 0; i < coords.size(); i++)
+        if (bs[i]) {
+            auto [pf, a] = coords[i];
+            if (prev_pf == pf) update(prev, a, 1);
+            prev_pf = pf;
+            prev = a;
         }
+
+    auto neighbors = [&](int i) -> pair<int, int> {
+        int pf = coords[i].first, l = bs.find_prev(i), r = bs.find_next(i);
+        return {l >= 0 && coords[l].first == pf ? coords[l].second : 0, r < coords.size() && coords[r].first == pf ? coords[r].second : 0};
+    };
 
     auto fails = [&]() {
         return n - k + 1 - (!st[1].value ? st[1].freq : 0);
     };
 
     cout << fails() << "\n";
-    while (m--) {
-        int a, b;
-        cin >> a >> b;
+    for (int i = 0; i < m; i++) {
+        auto [a, b] = queries[i];
 
         if (v[a] != b) {
-            for (int pf : factorize(v[a])) {
-                auto it = indices[pf].find(a);
-                int l = it == indices[pf].begin() ? 0 : *prev(it), r = next(it) == indices[pf].end() ? 0 : *next(it);
+            for (int j : ranks[seen[a]]) {
+                auto [l, r] = neighbors(j);
                 if (l) update(l, a, -1);
                 if (r) update(a, r, -1);
                 if (l && r) update(l, r, 1);
-                indices[pf].erase(it);
+                bs.erase(j);
             }
-            for (int pf : factorize(b)) {
-                auto it = indices[pf].lower_bound(a);
-                int l = it == indices[pf].begin() ? 0 : *prev(it), r = it == indices[pf].end() ? 0 : *it;
+            seen[a] = i + n;
+            for (int j : ranks[i + n]) {
+                auto [l, r] = neighbors(j);
                 if (l && r) update(l, r, -1);
-                indices[pf].emplace(a);
+                bs.insert(j);
                 if (l) update(l, a, 1);
                 if (r) update(a, r, 1);
             }

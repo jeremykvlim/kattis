@@ -1,6 +1,139 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+struct HierarchicalBitset {
+    int n, c;
+    vector<vector<unsigned long long>> bits;
+
+    HierarchicalBitset(int n, bool full = false) : n(n), c(0) {
+        int m = n;
+        do {
+            m = (m >> 6) + !!(m & 63);
+            bits.emplace_back(m, 0);
+        } while (m > 1);
+        if (full) set();
+    }
+
+    bool test(int i) const {
+        return (bits[0][i >> 6] >> (i & 63)) & 1;
+    }
+
+    bool operator[](int i) const {
+        return test(i);
+    }
+
+    bool insert(int i) {
+        if (test(i)) return false;
+        c++;
+        for (auto &b : bits) {
+            auto &w = b[i >> 6];
+            auto temp = w;
+            w |= 1ULL << (i & 63);
+            if (temp) break;
+            i >>= 6;
+        }
+        return true;
+    }
+
+    bool erase(int i) {
+        if (!test(i)) return false;
+        c--;
+        for (auto &b : bits) {
+            auto &w = b[i >> 6];
+            w &= ~(1ULL << (i & 63));
+            if (w) break;
+            i >>= 6;
+        }
+        return true;
+    }
+
+    void set(int i, bool v = true) {
+        if (v) insert(i);
+        else erase(i);
+    }
+
+    void flip(int i) {
+        set(i, !test(i));
+    }
+
+    int ceil(int i) const {
+        for (int h = 0; h < bits.size() && (i >> 6) < bits[h].size(); h++) {
+            auto w = bits[h][i >> 6] & (~0ULL << (i & 63));
+            if (!w) {
+                i = (i >> 6) + 1;
+                continue;
+            }
+
+            i = (i & ~63) + countr_zero(w);
+            for (int j = h - 1; ~j; j--) i = (i << 6) + countr_zero(bits[j][i]);
+            return i;
+        }
+        return n;
+    }
+
+    int floor(int i) const {
+        for (int h = 0; h < bits.size() && i >= 0; h++) {
+            auto w = bits[h][i >> 6] & (~0ULL >> (63 - (i & 63)));
+            if (!w) {
+                i = (i >> 6) - 1;
+                continue;
+            }
+
+            i = (i & ~63) + 63 - countl_zero(w);
+            for (int j = h - 1; ~j; j--) i = (i << 6) + 63 - countl_zero(bits[j][i]);
+            return i;
+        }
+        return -1;
+    }
+
+    int find_next(int i) const {
+        return i >= n - 1 ? n : ceil(i + 1);
+    }
+
+    int find_prev(int i) const {
+        return floor(i - 1);
+    }
+
+    int find_first() const {
+        return ceil(0);
+    }
+
+    int find_last() const {
+        return floor(n - 1);
+    }
+
+    int count() const {
+        return c;
+    }
+
+    bool none() const {
+        return !c;
+    }
+
+    bool any() const {
+        return !!c;
+    }
+
+    bool any(int l, int r) const {
+        return ceil(l) < r;
+    }
+
+    void clear() {
+        for (auto &b : bits) fill(b.begin(), b.end(), 0ULL);
+        c = 0;
+    }
+
+    void set() {
+        int m = n;
+        for (auto &b : bits) {
+            fill(b.begin(), b.end(), ~0ULL);
+            if (m & 63) b.back() = (1ULL << (m & 63)) - 1;
+            m = b.size();
+        }
+        c = n;
+    }
+};
+
 template <typename T>
 struct FenwickTree {
     vector<T> BIT;
@@ -81,81 +214,103 @@ int main() {
     cin >> n >> Q;
 
     vector<int> a(n + 1);
-    vector<set<int>> indices(n + 1);
+    vector<pair<int, int>> deduped;
     for (int i = 1; i <= n; i++) {
         cin >> a[i];
 
-        indices[a[i]].emplace(i);
+        deduped.emplace_back(a[i], i);
     }
 
-    vector<int> count(n + 1), l(n + 1), r(n + 1);
-    vector<set<int>::iterator> it_l(n + 1), it_r(n + 1);
-    FenwickTree<int> fw_l1(n + 1), fw_r1(n + 1), fw_l2(n + 1), fw_r2(n + 1);
-    PURQSegmentTree st(n);
-
-    auto calc = [&](int t) {
-        count[t] = indices[t].size();
-        if (count[t] >= 2) {
-            auto it1 = indices[t].begin();
-            l[t] = *it1;
-            it_l[t] = next(it1);
-            auto it2 = prev(indices[t].end());
-            r[t] = *it2;
-            it_r[t] = prev(it2);
-
-            fw_l1.update(l[t], count[t] - 1);
-            fw_r1.update(r[t], count[t] - 1);
-            fw_l2.update(*it_l[t], 1);
-            fw_r2.update(*it_r[t], 1);
-            st.point_update(l[t] - 1, r[t]);
-        } else {
-            if (count[t] == 1) l[t] = r[t] = *indices[t].begin();
-            else {
-                l[t] = n + 1;
-                r[t] = 0;
-            }
-        }
-    };
-
-    for (int t = 1; t <= n; t++) calc(t);
-
-    auto update = [&](int t) {
-        if (count[t] >= 2) {
-            fw_l1.update(l[t], 1 - count[t]);
-            fw_r1.update(r[t], 1 - count[t]);
-            fw_l2.update(*it_l[t], -1);
-            fw_r2.update(*it_r[t], -1);
-            st.point_update(l[t] - 1, 0);
-        }
-
-        calc(t);
-    };
-
-    while (Q--) {
-        int q, t;
+    vector<array<int, 3>> queries(Q);
+    for (auto &[q, t, i] : queries) {
         cin >> q >> t;
 
         if (q == 1) {
-            int i;
             cin >> i;
 
+            deduped.emplace_back(t, i);
+        }
+    }
+    sort(deduped.begin(), deduped.end());
+    deduped.erase(unique(deduped.begin(), deduped.end()), deduped.end());
+
+    for (auto &[q, t, i] : queries)
+        if (q == 1) t = lower_bound(deduped.begin(), deduped.end(), make_pair(t, i)) - deduped.begin();
+
+    vector<int> count(n + 1), l1(n + 1, n + 1), r1(n + 1, 0), l2(n + 1), r2(n + 1), seen(n + 1);
+    HierarchicalBitset active(deduped.size());
+    for (int k = 0; k < deduped.size(); k++) {
+        auto [t, i] = deduped[k];
+        if (a[i] == t) {
+            seen[i] = k;
+            active.insert(k);
+            count[t]++;
+            l1[t] = min(l1[t], i);
+            r1[t] = max(r1[t], i);
+        }
+    }
+
+    FenwickTree<int> fw_l1(n + 1), fw_r1(n + 1), fw_l2(n + 1), fw_r2(n + 1);
+    PURQSegmentTree st(n);
+    auto calc = [&](int t) {
+        if (count[t] >= 2) {
+            l2[t] = deduped[active.find_next(seen[l1[t]])].second;
+            r2[t] = deduped[active.find_prev(seen[r1[t]])].second;
+            fw_l1.update(l1[t], count[t] - 1);
+            fw_r1.update(r1[t], count[t] - 1);
+            fw_l2.update(l2[t], 1);
+            fw_r2.update(r2[t], 1);
+            st.point_update(l1[t] - 1, r1[t]);
+        }
+    };
+    for (int t = 1; t <= n; t++) calc(t);
+
+    auto update = [&](int t, int k, int d) {
+        if (count[t] >= 2) {
+            fw_l1.update(l1[t], 1 - count[t]);
+            fw_r1.update(r1[t], 1 - count[t]);
+            fw_l2.update(l2[t], -1);
+            fw_r2.update(r2[t], -1);
+            st.point_update(l1[t] - 1, 0);
+        }
+
+        int i = deduped[k].second;
+        count[t] += d;
+        if (d == 1) {
+            active.insert(k);
+            seen[i] = k;
+            l1[t] = min(l1[t], i);
+            r1[t] = max(r1[t], i);
+        } else {
+            active.erase(k);
+            if (!count[t]) {
+                l1[t] = n + 1;
+                r1[t] = 0;
+            } else {
+                if (l1[t] == i) l1[t] = deduped[active.find_next(k)].second;
+                if (r1[t] == i) r1[t] = deduped[active.find_prev(k)].second;
+            }
+        }
+        calc(t);
+    };
+    for (auto [q, t, i] : queries)
+        if (q == 1) {
+            int k = t;
+            t = deduped[k].first;
             if (a[i] != t) {
-                indices[a[i]].erase(i);
-                update(a[i]);
-                indices[t].emplace(i);
-                update(t);
+                update(a[i], seen[i], -1);
+                update(t, k, 1);
                 a[i] = t;
             }
         } else {
             if (count[t] < 2 ||
-                l[t] > 1 && fw_l2.pref_sum(l[t] - 1) ||
-                r[t] < n && fw_r2.range_sum_query(r[t], n) > 0 ||
-                l[t] > 1 && st.range_query(0, l[t] - 1).value > r[t]) {
+                l1[t] > 1 && fw_l2.pref_sum(l1[t] - 1) ||
+                r1[t] < n && fw_r2.range_sum_query(r1[t], n) > 0 ||
+                l1[t] > 1 && st.range_query(0, l1[t] - 1).value > r1[t]) {
                 cout << "-1\n";
                 continue;
             }
 
-            cout << (l[t] > 1 ? fw_l1.range_sum_query(0, l[t] - 1) : 0) + (r[t] < n ? fw_r1.range_sum_query(r[t], n) : 0) << "\n";
+            cout << (l1[t] > 1 ? fw_l1.range_sum_query(0, l1[t] - 1) : 0) + (r1[t] < n ? fw_r1.range_sum_query(r1[t], n) : 0) << "\n";
         }
-    }
 }
