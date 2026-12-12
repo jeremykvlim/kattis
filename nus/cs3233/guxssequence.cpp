@@ -1,6 +1,139 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+struct HierarchicalBitset {
+    int n, c;
+    vector<vector<unsigned long long>> bits;
+
+    HierarchicalBitset(int n, bool full = false) : n(n), c(0) {
+        int m = n;
+        do {
+            m = (m >> 6) + !!(m & 63);
+            bits.emplace_back(m, 0);
+        } while (m > 1);
+        if (full) set();
+    }
+
+    bool test(int i) const {
+        return (bits[0][i >> 6] >> (i & 63)) & 1;
+    }
+
+    bool operator[](int i) const {
+        return test(i);
+    }
+
+    bool insert(int i) {
+        if (test(i)) return false;
+        c++;
+        for (auto &b : bits) {
+            auto &w = b[i >> 6];
+            auto temp = w;
+            w |= 1ULL << (i & 63);
+            if (temp) break;
+            i >>= 6;
+        }
+        return true;
+    }
+
+    bool erase(int i) {
+        if (!test(i)) return false;
+        c--;
+        for (auto &b : bits) {
+            auto &w = b[i >> 6];
+            w &= ~(1ULL << (i & 63));
+            if (w) break;
+            i >>= 6;
+        }
+        return true;
+    }
+
+    void set(int i, bool v = true) {
+        if (v) insert(i);
+        else erase(i);
+    }
+
+    void flip(int i) {
+        set(i, !test(i));
+    }
+
+    int ceil(int i) const {
+        for (int h = 0; h < bits.size() && (i >> 6) < bits[h].size(); h++) {
+            auto w = bits[h][i >> 6] & (~0ULL << (i & 63));
+            if (!w) {
+                i = (i >> 6) + 1;
+                continue;
+            }
+
+            i = (i & ~63) + countr_zero(w);
+            for (int j = h - 1; ~j; j--) i = (i << 6) + countr_zero(bits[j][i]);
+            return i;
+        }
+        return n;
+    }
+
+    int floor(int i) const {
+        for (int h = 0; h < bits.size() && i >= 0; h++) {
+            auto w = bits[h][i >> 6] & (~0ULL >> (63 - (i & 63)));
+            if (!w) {
+                i = (i >> 6) - 1;
+                continue;
+            }
+
+            i = (i & ~63) + 63 - countl_zero(w);
+            for (int j = h - 1; ~j; j--) i = (i << 6) + 63 - countl_zero(bits[j][i]);
+            return i;
+        }
+        return -1;
+    }
+
+    int find_next(int i) const {
+        return i >= n - 1 ? n : ceil(i + 1);
+    }
+
+    int find_prev(int i) const {
+        return floor(i - 1);
+    }
+
+    int find_first() const {
+        return ceil(0);
+    }
+
+    int find_last() const {
+        return floor(n - 1);
+    }
+
+    int count() const {
+        return c;
+    }
+
+    bool none() const {
+        return !c;
+    }
+
+    bool any() const {
+        return !!c;
+    }
+
+    bool any(int l, int r) const {
+        return ceil(l) < r;
+    }
+
+    void clear() {
+        for (auto &b : bits) fill(b.begin(), b.end(), 0ULL);
+        c = 0;
+    }
+
+    void set() {
+        int m = n;
+        for (auto &b : bits) {
+            fill(b.begin(), b.end(), ~0ULL);
+            if (m & 63) b.back() = (1ULL << (m & 63)) - 1;
+            m = b.size();
+        }
+        c = n;
+    }
+};
+
 struct PersistentSegmentTree {
     struct Monoid {
         int sum;
@@ -81,31 +214,10 @@ int main() {
 
     vector<vector<int>> roots(m + 1, {0});
     PersistentSegmentTree pst(k_max + 2);
-    map<int, tuple<int, int, int, bool>> intervals;
-    intervals[0] = intervals[n] = {0, 0, 0, false};
-
-    auto split = [&](int pos) {
-        if (pos <= 0) return intervals.begin();
-        if (pos >= n) return intervals.find(n);
-        auto it = prev(intervals.upper_bound(pos));
-        if (it->first == pos) return it;
-        return intervals.emplace(pos, it->second).first;
-    };
-
-    auto merge = [&](auto it) {
-        if (it == intervals.end() || it->first == n) return;
-
-        if (it != intervals.begin()) {
-            auto temp = prev(it);
-            if (temp->second == it->second) {
-                intervals.erase(it);
-                it = temp;
-            }
-        }
-
-        auto temp = next(it);
-        if (temp != intervals.end() && temp->first != n && it->second == temp->second) intervals.erase(temp);
-    };
+    HierarchicalBitset bs(n + 1);
+    vector<tuple<int, int, int, bool>> values(n + 1);
+    bs.insert(0);
+    bs.insert(n);
 
     int last = 0;
     while (Q--) {
@@ -116,18 +228,20 @@ int main() {
             int xraw, praw;
             cin >> xraw >> praw;
 
-            int x = xraw ^ last, p = praw ^ last;
-            auto it_l = split(p - 1), it_r = split(p - 1 + k[x]);
-            intervals.erase(it_l, it_r);
-            auto it = intervals.emplace(p - 1, tuple{x, p, (int) roots[x].size() - 1, true}).first;
-            merge(it);
-            if (it != intervals.begin()) merge(prev(it));
+            int x = xraw ^ last, p = praw ^ last, l = p - 1, r = l + k[x];
+            if (!bs[r]) {
+                values[r] = values[bs.floor(r)];
+                bs.insert(r);
+            }
+            for (int i = bs.ceil(l); i < r; i = bs.ceil(i)) bs.erase(i);
+            bs.insert(l);
+            values[l] = {x, p, (int) roots[x].size() - 1, true};
         } else if (q == 2) {
             int praw;
             cin >> praw;
 
             int p = praw ^ last;
-            auto [x, p1, i, active] = prev(intervals.upper_bound(p - 1))->second;
+            auto [x, p1, i, active] = values[bs.floor(p - 1)];
 
             last = 0;
             if (active) last = (seqs[x][p - p1] + pst.range_query(roots[x][i], 1, p - p1 + 2).sum) & 255;
