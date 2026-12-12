@@ -186,7 +186,7 @@ int main() {
             }
 
     auto component = sat.tarjan();
-    for (int i = 0; i < sat.n; i++)
+    for (int i = 0; i < face.size(); i++)
         if (component[i << 1] == component[i << 1 | 1]) {
             cout << -1;
             exit(0);

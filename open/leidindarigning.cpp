@@ -284,7 +284,7 @@ int main() {
             int wet = INT_MAX;
             int l = bs.find_prev(krt.in[x]), r = bs.find_next(krt.in[x]);
             if (l >= 0) wet = min(wet, krt.weight[krt.lca(x, indices[l])]);
-            if (r < bs.n) wet = min(wet, krt.weight[krt.lca(x, indices[r])]);
+            if (r <= krt.n) wet = min(wet, krt.weight[krt.lca(x, indices[r])]);
             cout << wet << "\n";
         }
     }

@@ -175,10 +175,8 @@ int main() {
     vector<int> a(n), ids(m);
     HierarchicalBitset bs(m);
     for (auto [l, r, i] : apples) {
-        int j = bs.ceil(l);
-
-        int id;
-        if (j == bs.n) id = ++k;
+        int j = bs.ceil(l), id;
+        if (j == m) id = ++k;
         else {
             id = ids[j];
             bs.erase(j);
