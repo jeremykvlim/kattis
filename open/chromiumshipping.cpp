@@ -1,6 +1,154 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+struct HierarchicalBitset {
+    int n, c;
+    vector<vector<unsigned long long>> bits;
+
+    HierarchicalBitset(int n, bool full = false) : n(n), c(0) {
+        int m = n;
+        do {
+            m = (m >> 6) + !!(m & 63);
+            bits.emplace_back(m, 0);
+        } while (m > 1);
+        if (full) set();
+    }
+
+    bool test(int i) const {
+        return (bits[0][i >> 6] >> (i & 63)) & 1;
+    }
+
+    bool operator[](int i) const {
+        return test(i);
+    }
+
+    bool insert(int i) {
+        if (test(i)) return false;
+        c++;
+        for (auto &b : bits) {
+            auto &w = b[i >> 6];
+            auto temp = w;
+            w |= 1ULL << (i & 63);
+            if (temp) break;
+            i >>= 6;
+        }
+        return true;
+    }
+
+    bool erase(int i) {
+        if (!test(i)) return false;
+        c--;
+        for (auto &b : bits) {
+            auto &w = b[i >> 6];
+            w &= ~(1ULL << (i & 63));
+            if (w) break;
+            i >>= 6;
+        }
+        return true;
+    }
+
+    void set(int i, bool v = true) {
+        if (v) insert(i);
+        else erase(i);
+    }
+
+    void flip(int i) {
+        set(i, !test(i));
+    }
+
+    int ceil(int i) const {
+        for (int h = 0; h < bits.size() && (i >> 6) < bits[h].size(); h++) {
+            auto w = bits[h][i >> 6] & (~0ULL << (i & 63));
+            if (!w) {
+                i = (i >> 6) + 1;
+                continue;
+            }
+
+            i = (i & ~63) + countr_zero(w);
+            for (int j = h - 1; ~j; j--) i = (i << 6) + countr_zero(bits[j][i]);
+            return i;
+        }
+        return n;
+    }
+
+    int floor(int i) const {
+        for (int h = 0; h < bits.size() && i >= 0; h++) {
+            auto w = bits[h][i >> 6] & (~0ULL >> (63 - (i & 63)));
+            if (!w) {
+                i = (i >> 6) - 1;
+                continue;
+            }
+
+            i = (i & ~63) + 63 - countl_zero(w);
+            for (int j = h - 1; ~j; j--) i = (i << 6) + 63 - countl_zero(bits[j][i]);
+            return i;
+        }
+        return -1;
+    }
+
+    int find_next(int i) const {
+        return i >= n - 1 ? n : ceil(i + 1);
+    }
+
+    int find_prev(int i) const {
+        return floor(i - 1);
+    }
+
+    int find_first() const {
+        return ceil(0);
+    }
+
+    int find_last() const {
+        return floor(n - 1);
+    }
+
+    int count() const {
+        return c;
+    }
+
+    bool none() const {
+        return !c;
+    }
+
+    bool any() const {
+        return !!c;
+    }
+
+    bool any(int l, int r) const {
+        return ceil(l) < r;
+    }
+
+    void clear() {
+        for (auto &b : bits) fill(b.begin(), b.end(), 0ULL);
+        c = 0;
+    }
+
+    void set() {
+        int m = n;
+        for (auto &b : bits) {
+            fill(b.begin(), b.end(), ~0ULL);
+            if (m & 63) b.back() = (1ULL << (m & 63)) - 1;
+            m = b.size();
+        }
+        c = n;
+    }
+
+    void build() {
+        if (n & 63) bits[0].back() &= (1ULL << (n & 63)) - 1;
+
+        c = 0;
+        for (auto w : bits[0]) c += popcount(w);
+
+        for (int h = 1; h < bits.size(); h++) {
+            auto &b = bits[h];
+            const auto &a = bits[h - 1];
+            fill(b.begin(), b.end(), 0ULL);
+            for (int i = 0; i < a.size(); i++)
+                if (a[i]) b[i >> 6] |= 1ULL << (i & 63);
+        }
+    }
+};
+
 const long long INF = LLONG_MAX / 4;
 
 int main() {
@@ -65,54 +213,45 @@ int main() {
     iota(order.begin(), order.end(), 0);
     sort(order.begin(), order.end(), [&](int i, int j) { return e_b[i] != e_b[j] ? e_b[i] < e_b[j] : i < j; });
 
-    vector<bool> in_b(s, false), in_a(s, false);
-    set<pair<long long, int>> pq_e_diff, pq_e_a, pq_e_b;
+    vector<long long> e_diff(s);
+    for (int i = 0; i < s; i++) e_diff[i] = e_a[i] - e_b[i];
+
+    auto sorted = [&](const vector<long long> &e) {
+        auto ids = order;
+        sort(ids.begin(), ids.end(), [&](int i, int j) { return e[i] != e[j] ? e[i] < e[j] : i < j; });
+        return ids;
+    };
+    auto diff_order = sorted(e_diff), a_order = sorted(e_a);
+    vector<int> diff_rank(s), a_rank(s), b_rank(s);
+    for (int i = 0; i < s; i++) diff_rank[diff_order[i]] = a_rank[a_order[i]] = b_rank[order[i]] = i;
+
+    HierarchicalBitset bs1(s), bs2(s), bs3(s);
     auto sum_e_b = 0LL, sum_e_a = 0LL;
     for (int k = 0; k < t; k++) {
         int i = order[k];
-        in_b[i] = true;
         sum_e_b += e_b[i];
-        pq_e_diff.emplace(e_a[i] - e_b[i], i);
-        pq_e_b.emplace(e_b[i], i);
+        bs1.insert(diff_rank[i]);
+        bs3.insert(k);
     }
-
-    for (int k = t; k < s; k++) {
-        int i = order[k];
-        pq_e_a.emplace(e_a[i], i);
-    }
+    for (int k = t; k < s; k++) bs2.insert(a_rank[order[k]]);
 
     vector<long long> sum_e(t + 1, 0);
     sum_e[0] = sum_e_b;
     for (int l = 1; l <= t; l++) {
-        while (!pq_e_diff.empty() && !in_b[pq_e_diff.begin()->second]) pq_e_diff.erase(pq_e_diff.begin());
-        while (!pq_e_a.empty() && (in_a[pq_e_a.begin()->second] || in_b[pq_e_a.begin()->second])) pq_e_a.erase(pq_e_a.begin());
-        while (!pq_e_b.empty() && !in_b[pq_e_b.rbegin()->second]) pq_e_b.erase(prev(pq_e_b.end()));
-
-        auto d_diff = LLONG_MAX, d_a = LLONG_MAX;
-        int i = -1, j = -1;
-        if (!pq_e_diff.empty()) tie(d_diff, i) = *pq_e_diff.begin();
-        if (!pq_e_a.empty()) tie(d_a, j) = *pq_e_a.begin();
-
-        if (d_diff <= d_a - (pq_e_b.empty() ? 0 : pq_e_b.rbegin()->first)) {
-            pq_e_diff.erase(pq_e_diff.begin());
-            pq_e_b.erase(pq_e_b.find({e_b[i], i}));
+        int i = bs1.any() ? diff_order[bs1.find_first()] : -1, j = bs2.any() ? a_order[bs2.find_first()] : -1, k = bs3.any() ? order[bs3.find_last()] : -1;
+        auto d_diff = i < 0 ? LLONG_MAX : e_diff[i], d_a = j < 0 ? LLONG_MAX : e_a[j];
+        if (d_diff <= d_a - (k < 0 ? 0 : e_b[k])) {
+            bs1.erase(diff_rank[i]);
+            bs3.erase(b_rank[i]);
             sum_e_a += e_a[i];
             sum_e_b -= e_b[i];
-            in_a[i] = true;
-            in_b[i] = false;
         } else {
-            pq_e_a.erase(pq_e_a.begin());
+            bs2.erase(a_rank[j]);
             sum_e_a += e_a[j];
-            in_a[j] = true;
-
-            auto it = prev(pq_e_b.end());
-            auto [d_b, k] = *it;
-            pq_e_b.erase(it);
-
-            pq_e_diff.erase(pq_e_diff.find({e_a[k] - e_b[k], k}));
-            sum_e_b -= d_b;
-            in_b[k] = false;
-            if (!in_a[k]) pq_e_a.emplace(e_a[k], k);
+            bs3.erase(b_rank[k]);
+            bs1.erase(diff_rank[k]);
+            sum_e_b -= e_b[k];
+            bs2.insert(a_rank[k]);
         }
         sum_e[l] = sum_e_a + sum_e_b;
     }

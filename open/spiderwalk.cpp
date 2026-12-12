@@ -1,31 +1,152 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-template <typename T>
-struct FenwickTree {
-    vector<T> BIT;
+struct HierarchicalBitset {
+    int n, c;
+    vector<vector<unsigned long long>> bits;
 
-    void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
+    HierarchicalBitset(int n, bool full = false) : n(n), c(0) {
+        int m = n;
+        do {
+            m = (m >> 6) + !!(m & 63);
+            bits.emplace_back(m, 0);
+        } while (m > 1);
+        if (full) set();
     }
 
-    void update(int l, int r, T v) {
-        update(l, v);
-        update(r, -v);
+    bool test(int i) const {
+        return (bits[0][i >> 6] >> (i & 63)) & 1;
     }
 
-    T pref_sum(int i) {
-        T sum = 0;
-        for (; i; i &= i - 1) sum += BIT[i];
-        return sum;
+    bool operator[](int i) const {
+        return test(i);
     }
 
-    T range_sum_query(int l, int r) {
-        if (l >= r) return 0;
-        return pref_sum(r) - pref_sum(l);
+    bool insert(int i) {
+        if (test(i)) return false;
+        c++;
+        for (auto &b : bits) {
+            auto &w = b[i >> 6];
+            auto temp = w;
+            w |= 1ULL << (i & 63);
+            if (temp) break;
+            i >>= 6;
+        }
+        return true;
     }
 
-    FenwickTree(int n) : BIT(n, 0) {}
+    bool erase(int i) {
+        if (!test(i)) return false;
+        c--;
+        for (auto &b : bits) {
+            auto &w = b[i >> 6];
+            w &= ~(1ULL << (i & 63));
+            if (w) break;
+            i >>= 6;
+        }
+        return true;
+    }
+
+    void set(int i, bool v = true) {
+        if (v) insert(i);
+        else erase(i);
+    }
+
+    void flip(int i) {
+        set(i, !test(i));
+    }
+
+    int ceil(int i) const {
+        for (int h = 0; h < bits.size() && (i >> 6) < bits[h].size(); h++) {
+            auto w = bits[h][i >> 6] & (~0ULL << (i & 63));
+            if (!w) {
+                i = (i >> 6) + 1;
+                continue;
+            }
+
+            i = (i & ~63) + countr_zero(w);
+            for (int j = h - 1; ~j; j--) i = (i << 6) + countr_zero(bits[j][i]);
+            return i;
+        }
+        return n;
+    }
+
+    int floor(int i) const {
+        for (int h = 0; h < bits.size() && i >= 0; h++) {
+            auto w = bits[h][i >> 6] & (~0ULL >> (63 - (i & 63)));
+            if (!w) {
+                i = (i >> 6) - 1;
+                continue;
+            }
+
+            i = (i & ~63) + 63 - countl_zero(w);
+            for (int j = h - 1; ~j; j--) i = (i << 6) + 63 - countl_zero(bits[j][i]);
+            return i;
+        }
+        return -1;
+    }
+
+    int find_next(int i) const {
+        return i >= n - 1 ? n : ceil(i + 1);
+    }
+
+    int find_prev(int i) const {
+        return floor(i - 1);
+    }
+
+    int find_first() const {
+        return ceil(0);
+    }
+
+    int find_last() const {
+        return floor(n - 1);
+    }
+
+    int count() const {
+        return c;
+    }
+
+    bool none() const {
+        return !c;
+    }
+
+    bool any() const {
+        return !!c;
+    }
+
+    bool any(int l, int r) const {
+        return ceil(l) < r;
+    }
+
+    void clear() {
+        for (auto &b : bits) fill(b.begin(), b.end(), 0ULL);
+        c = 0;
+    }
+
+    void set() {
+        int m = n;
+        for (auto &b : bits) {
+            fill(b.begin(), b.end(), ~0ULL);
+            if (m & 63) b.back() = (1ULL << (m & 63)) - 1;
+            m = b.size();
+        }
+        c = n;
+    }
+
+    void build() {
+        if (n & 63) bits[0].back() &= (1ULL << (n & 63)) - 1;
+
+        c = 0;
+        for (auto w : bits[0]) c += popcount(w);
+
+        for (int h = 1; h < bits.size(); h++) {
+            auto &b = bits[h];
+            const auto &a = bits[h - 1];
+            fill(b.begin(), b.end(), 0ULL);
+            for (int i = 0; i < a.size(); i++)
+                if (a[i]) b[i >> 6] |= 1ULL << (i & 63);
+        }
+    }
 };
 
 int main() {
@@ -34,47 +155,59 @@ int main() {
 
     int n, m, s;
     cin >> n >> m >> s;
+    s--;
 
     vector<pair<int, int>> edges(m);
-    for (auto &[d, t] : edges) cin >> d >> t;
+    for (auto &[d, t] : edges) {
+        cin >> d >> t;
+        t--;
+    }
     sort(edges.rbegin(), edges.rend());
 
-    FenwickTree<int> fw(n + 2);
-    for (int i = 1; i <= n; i++) fw.update(i, i + 1, min(abs(i - s), n - abs(i - s)));
+    auto index = [&](int i) {
+        return (i + n) % n;
+    };
+
+    auto dist = [&](int i) {
+        return min(abs(i - s), n - abs(i - s));
+    };
+
+    vector<int> diff(n, 0);
+    HierarchicalBitset bs1(n), bs2(n);
+    auto update = [&](int i, int v) {
+        diff[i] += v;
+        bs1.set(i, diff[i] != 1);
+        bs2.set(i, diff[i] != -1);
+    };
+    for (int i = 0; i < n; i++) update(i, dist(index(i + 1)) - dist(i));
+
+    int dp = dist(0);
+    auto add = [&](int l, int r, int v) {
+        update(index(l - 1), v);
+        update(r, -v);
+        if (!l || l > r) dp += v;
+    };
 
     for (auto [d, t1] : edges) {
-        auto index = [&](int i) {
-            return (i + n - 1) % n + 1;
-        };
+        if (!diff[t1]) continue;
 
-        int t2 = index(t1 + 1), dp1 = fw.pref_sum(t1), dp2 = fw.pref_sum(t2);
-        if (dp1 == dp2) continue;
-
-        int dp = min(dp1, dp2), t = dp1 > dp2 ? t1 : t2, dir = dp1 > dp2 ? -1 : 1;
-        fw.update(t1, t1 + 1, dir);
-        fw.update(t2, t2 + 1, -dir);
-        if (dp > fw.pref_sum(index(t - 2 * dir))) fw.update(index(t - dir), index(t - dir) + 1, -1);
-
-        int l = 0, r = n, mid;
-        while (l + 1 < r) {
-            mid = l + (r - l) / 2;
-
-            if (fw.pref_sum(index(t + dir * mid)) > dp + mid) l = mid;
-            else r = mid;
+        int t2 = index(t1 + 1), dir = diff[t1], t = dir > 0 ? t2 : t1, u = dir > 0 ? t1 : t2;
+        bool extra = dir > 0 ? diff[index(u - 1)] != 1 : diff[u] != -1;
+        if (dir > 0) {
+            int r = bs1.ceil(t);
+            if (r == n) r = bs1.find_first();
+            add(t, r, -1);
+        } else {
+            int l = bs2.floor(index(t - 1));
+            if (l < 0) l = bs2.find_last();
+            add(index(l + 1), t, -1);
         }
-
-        if (l) {
-            auto update = [&](int l, int r) {
-                if (l <= r) fw.update(l, r + 1, -1);
-                else {
-                    fw.update(1, r + 1, -1);
-                    fw.update(l, n + 1, -1);
-                }
-            };
-
-            if (~dir) update(index(t + 1), index(t + l));
-            else update(index(t - l), index(t - 1));
-        }
+        if (extra) add(u, u, 1);
     }
-    for (int i = 1; i <= n; i++) cout << fw.pref_sum(i) << "\n";
+
+    for (int d : diff) {
+        cout << dp << "\n";
+
+        dp += d;
+    }
 }

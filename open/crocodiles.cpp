@@ -1,35 +1,6 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-struct DisjointSets {
-    vector<int> sets;
-
-    int find(int v) {
-        while (sets[v] >= 0) {
-            int p = sets[v];
-            if (sets[p] >= 0) sets[v] = sets[p];
-            v = p;
-        }
-        return v;
-    }
-
-    pair<int, int> unite(int u, int v) {
-        int u_set = find(u), v_set = find(v);
-        if (u_set == v_set) return {u_set, -1};
-
-        if (sets[u_set] > sets[v_set]) swap(u_set, v_set);
-        sets[u_set] += sets[v_set];
-        sets[v_set] = u_set;
-        return {u_set, v_set};
-    }
-
-    int size(int v) {
-        return -sets[find(v)];
-    }
-
-    DisjointSets(int n) : sets(n, -1) {}
-};
-
 struct SplayTree {
     struct SplayNode {
         array<int, 3> family{};
@@ -161,6 +132,154 @@ struct RootedLinkCutTree : SplayTree {
     }
 };
 
+struct HierarchicalBitset {
+    int n, c;
+    vector<vector<unsigned long long>> bits;
+
+    HierarchicalBitset(int n, bool full = false) : n(n), c(0) {
+        int m = n;
+        do {
+            m = (m >> 6) + !!(m & 63);
+            bits.emplace_back(m, 0);
+        } while (m > 1);
+        if (full) set();
+    }
+
+    bool test(int i) const {
+        return (bits[0][i >> 6] >> (i & 63)) & 1;
+    }
+
+    bool operator[](int i) const {
+        return test(i);
+    }
+
+    bool insert(int i) {
+        if (test(i)) return false;
+        c++;
+        for (auto &b : bits) {
+            auto &w = b[i >> 6];
+            auto temp = w;
+            w |= 1ULL << (i & 63);
+            if (temp) break;
+            i >>= 6;
+        }
+        return true;
+    }
+
+    bool erase(int i) {
+        if (!test(i)) return false;
+        c--;
+        for (auto &b : bits) {
+            auto &w = b[i >> 6];
+            w &= ~(1ULL << (i & 63));
+            if (w) break;
+            i >>= 6;
+        }
+        return true;
+    }
+
+    void set(int i, bool v = true) {
+        if (v) insert(i);
+        else erase(i);
+    }
+
+    void flip(int i) {
+        set(i, !test(i));
+    }
+
+    int ceil(int i) const {
+        for (int h = 0; h < bits.size() && (i >> 6) < bits[h].size(); h++) {
+            auto w = bits[h][i >> 6] & (~0ULL << (i & 63));
+            if (!w) {
+                i = (i >> 6) + 1;
+                continue;
+            }
+
+            i = (i & ~63) + countr_zero(w);
+            for (int j = h - 1; ~j; j--) i = (i << 6) + countr_zero(bits[j][i]);
+            return i;
+        }
+        return n;
+    }
+
+    int floor(int i) const {
+        for (int h = 0; h < bits.size() && i >= 0; h++) {
+            auto w = bits[h][i >> 6] & (~0ULL >> (63 - (i & 63)));
+            if (!w) {
+                i = (i >> 6) - 1;
+                continue;
+            }
+
+            i = (i & ~63) + 63 - countl_zero(w);
+            for (int j = h - 1; ~j; j--) i = (i << 6) + 63 - countl_zero(bits[j][i]);
+            return i;
+        }
+        return -1;
+    }
+
+    int find_next(int i) const {
+        return i >= n - 1 ? n : ceil(i + 1);
+    }
+
+    int find_prev(int i) const {
+        return floor(i - 1);
+    }
+
+    int find_first() const {
+        return ceil(0);
+    }
+
+    int find_last() const {
+        return floor(n - 1);
+    }
+
+    int count() const {
+        return c;
+    }
+
+    bool none() const {
+        return !c;
+    }
+
+    bool any() const {
+        return !!c;
+    }
+
+    bool any(int l, int r) const {
+        return ceil(l) < r;
+    }
+
+    void clear() {
+        for (auto &b : bits) fill(b.begin(), b.end(), 0ULL);
+        c = 0;
+    }
+
+    void set() {
+        int m = n;
+        for (auto &b : bits) {
+            fill(b.begin(), b.end(), ~0ULL);
+            if (m & 63) b.back() = (1ULL << (m & 63)) - 1;
+            m = b.size();
+        }
+        c = n;
+    }
+
+    void build() {
+        if (n & 63) bits[0].back() &= (1ULL << (n & 63)) - 1;
+
+        c = 0;
+        for (auto w : bits[0]) c += popcount(w);
+
+        for (int h = 1; h < bits.size(); h++) {
+            auto &b = bits[h];
+            const auto &a = bits[h - 1];
+            fill(b.begin(), b.end(), 0ULL);
+            for (int i = 0; i < a.size(); i++)
+                if (a[i]) b[i >> 6] |= 1ULL << (i & 63);
+        }
+    }
+};
+
 int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
@@ -179,15 +298,14 @@ int main() {
     vector<array<int, 2>> links(2 * n + 1, {0, 0});
     for (int v = n; v <= 2 * n; v++) links[v] = {v, v};
 
-    set<int> active;
+    HierarchicalBitset active(n);
     auto lb = [&](int x) {
-        auto it = active.lower_bound(x);
-        return it == active.end() ? -1 : *it;
+        int v = active.ceil(x);
+        return v == n ? -1 : v;
     };
 
     auto ub = [&](int x) {
-        auto it = active.upper_bound(x);
-        return it == active.begin() ? -1 : *prev(it);
+        return active.floor(min(x, n - 1));
     };
 
     RootedLinkCutTree lct(n + 1);
@@ -219,16 +337,9 @@ int main() {
         return {head, tail};
     };
 
-    DisjointSets dsu(n);
-    vector<int> rep(n, -1);
+    HierarchicalBitset inactive(n, true);
     auto activate = [&](int v) {
-        rep[v] = v;
-        auto merge = [&](int u, int v) {
-            auto [big, small] = dsu.unite(u, v);
-            rep[big] = min(rep[big], rep[small]);
-        };
-        if (~rep[v - 1]) merge(v, v - 1);
-        if (v + 1 < n && ~rep[v + 1]) merge(v, v + 1);
+        inactive.erase(v);
 
         int u = ub(v);
         pair<int, int> chain{-1, -1};
@@ -252,17 +363,17 @@ int main() {
             }
         }
 
-        auto it_l = active.lower_bound(v), it_r = it_l;
-        for (; it_r != active.end() && reach[*it_r] <= reach[v]; it_r++);
+        int l = active.ceil(v), r = l;
+        for (; r < n && reach[r] <= reach[v]; r = active.find_next(r));
 
-        for (auto it = it_l; it != it_r; it++) {
-            int t = *it, s = t + n, head = links[s][1];
+        for (int t = l; t < r; t = active.find_next(t)) {
+            int s = t + n, head = links[s][1];
             if (head != s) extend(get(t, head));
             remove(t);
             reach_inv.erase(reach[t]);
         }
-        active.erase(it_l, it_r);
-        active.emplace(v);
+        for (int t = l; t < r; t = active.ceil(t)) active.erase(t);
+        active.insert(v);
         reach_inv[reach[v]] = v;
 
         if (chain.first >= 0) {
@@ -299,10 +410,7 @@ int main() {
 
         int v = i + 1, w = i + 1;
         while (k && v < n) {
-            if (~rep[w]) {
-                int w_set = dsu.find(w);
-                w = rep[w_set] + dsu.size(w_set);
-            }
+            w = inactive.ceil(w);
 
             int u = ub(v);
             if (v < w) {
@@ -317,7 +425,7 @@ int main() {
                 if (v < w) break;
             } else {
                 int t = u < 0 ? v : max(v, reach[u]);
-                auto d = 2 * pref[!~rep[v] ? v : rep[dsu.find(v)] - 1] - pref[i];
+                auto d = 2 * pref[inactive.floor(v)] - pref[i];
                 if (t < n && d > pref[t + 1]) t = lower_bound(pref.begin(), pref.end(), d) - pref.begin() - 1;
                 if (t == v) break;
 

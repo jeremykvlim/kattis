@@ -1,6 +1,154 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+struct HierarchicalBitset {
+    int n, c;
+    vector<vector<unsigned long long>> bits;
+
+    HierarchicalBitset(int n, bool full = false) : n(n), c(0) {
+        int m = n;
+        do {
+            m = (m >> 6) + !!(m & 63);
+            bits.emplace_back(m, 0);
+        } while (m > 1);
+        if (full) set();
+    }
+
+    bool test(int i) const {
+        return (bits[0][i >> 6] >> (i & 63)) & 1;
+    }
+
+    bool operator[](int i) const {
+        return test(i);
+    }
+
+    bool insert(int i) {
+        if (test(i)) return false;
+        c++;
+        for (auto &b : bits) {
+            auto &w = b[i >> 6];
+            auto temp = w;
+            w |= 1ULL << (i & 63);
+            if (temp) break;
+            i >>= 6;
+        }
+        return true;
+    }
+
+    bool erase(int i) {
+        if (!test(i)) return false;
+        c--;
+        for (auto &b : bits) {
+            auto &w = b[i >> 6];
+            w &= ~(1ULL << (i & 63));
+            if (w) break;
+            i >>= 6;
+        }
+        return true;
+    }
+
+    void set(int i, bool v = true) {
+        if (v) insert(i);
+        else erase(i);
+    }
+
+    void flip(int i) {
+        set(i, !test(i));
+    }
+
+    int ceil(int i) const {
+        for (int h = 0; h < bits.size() && (i >> 6) < bits[h].size(); h++) {
+            auto w = bits[h][i >> 6] & (~0ULL << (i & 63));
+            if (!w) {
+                i = (i >> 6) + 1;
+                continue;
+            }
+
+            i = (i & ~63) + countr_zero(w);
+            for (int j = h - 1; ~j; j--) i = (i << 6) + countr_zero(bits[j][i]);
+            return i;
+        }
+        return n;
+    }
+
+    int floor(int i) const {
+        for (int h = 0; h < bits.size() && i >= 0; h++) {
+            auto w = bits[h][i >> 6] & (~0ULL >> (63 - (i & 63)));
+            if (!w) {
+                i = (i >> 6) - 1;
+                continue;
+            }
+
+            i = (i & ~63) + 63 - countl_zero(w);
+            for (int j = h - 1; ~j; j--) i = (i << 6) + 63 - countl_zero(bits[j][i]);
+            return i;
+        }
+        return -1;
+    }
+
+    int find_next(int i) const {
+        return i >= n - 1 ? n : ceil(i + 1);
+    }
+
+    int find_prev(int i) const {
+        return floor(i - 1);
+    }
+
+    int find_first() const {
+        return ceil(0);
+    }
+
+    int find_last() const {
+        return floor(n - 1);
+    }
+
+    int count() const {
+        return c;
+    }
+
+    bool none() const {
+        return !c;
+    }
+
+    bool any() const {
+        return !!c;
+    }
+
+    bool any(int l, int r) const {
+        return ceil(l) < r;
+    }
+
+    void clear() {
+        for (auto &b : bits) fill(b.begin(), b.end(), 0ULL);
+        c = 0;
+    }
+
+    void set() {
+        int m = n;
+        for (auto &b : bits) {
+            fill(b.begin(), b.end(), ~0ULL);
+            if (m & 63) b.back() = (1ULL << (m & 63)) - 1;
+            m = b.size();
+        }
+        c = n;
+    }
+
+    void build() {
+        if (n & 63) bits[0].back() &= (1ULL << (n & 63)) - 1;
+
+        c = 0;
+        for (auto w : bits[0]) c += popcount(w);
+
+        for (int h = 1; h < bits.size(); h++) {
+            auto &b = bits[h];
+            const auto &a = bits[h - 1];
+            fill(b.begin(), b.end(), 0ULL);
+            for (int i = 0; i < a.size(); i++)
+                if (a[i]) b[i >> 6] |= 1ULL << (i & 63);
+        }
+    }
+};
+
 struct RURQSegmentTree {
     struct Monoid {
         array<long long, 7> sums;
@@ -222,14 +370,14 @@ int main() {
         if (l & 1) st.point_update(len, sgn, 0, b);
     };
 
-    set<int> v, h;
-    auto init = [&](string &s, set<int> &indices, bool b) {
+    HierarchicalBitset v(n + 1), h(m + 1);
+    auto init = [&](string &s, auto &indices, bool b) {
         for (int i = 1; i <= s.size(); i++)
-            if (s[i - 1] == '+') indices.emplace(i);
-        if (indices.empty()) return;
-        handle_boundary(*indices.begin() - 1, 1, b);
-        handle_boundary(s.size() - *indices.rbegin(), 1, b);
-        for (auto it = next(indices.begin()); it != indices.end(); it++) handle_gap(*it - *prev(it) - 1, 1, b);
+            if (s[i - 1] == '+') indices.insert(i);
+        if (indices.none()) return;
+        handle_boundary(indices.find_first() - 1, 1, b);
+        handle_boundary(s.size() - indices.find_last(), 1, b);
+        for (int l = indices.find_first(), r = indices.find_next(l); r < indices.n; l = r, r = indices.find_next(r)) handle_gap(r - l - 1, 1, b);
     };
     init(s, v, false);
     init(t, h, true);
@@ -238,11 +386,10 @@ int main() {
         char q;
         cin >> q;
 
-        auto toggle = [&](int len, int i, set<int> &indices, bool b) {
-            auto it = indices.find(i);
-            if (it != indices.end()) {
-                int l = it == indices.begin() ? 0 : *prev(it);
-                int r = next(it) == indices.end() ? 0 : *next(it);
+        auto toggle = [&](int len, int i, auto &indices, bool b) {
+            int l = max(0, indices.find_prev(i)), r = indices.find_next(i);
+            if (r == indices.n) r = 0;
+            if (indices.test(i)) {
                 if (!l && !r) {
                     handle_boundary(i - 1, -1, b);
                     handle_boundary(len - i, -1, b);
@@ -259,11 +406,8 @@ int main() {
                     handle_gap(r - i - 1, -1, b);
                     handle_gap(r - l - 1, 1, b);
                 }
-                indices.erase(it);
+                indices.erase(i);
             } else {
-                it = indices.lower_bound(i);
-                int l = it == indices.begin() ? 0 : *prev(it);
-                int r = it == indices.end() ? 0 : *it;
                 if (!l && !r) {
                     handle_boundary(i - 1, 1, b);
                     handle_boundary(len - i, 1, b);
@@ -280,7 +424,7 @@ int main() {
                     handle_gap(i - l - 1, 1, b);
                     handle_gap(r - i - 1, 1, b);
                 }
-                indices.emplace(i);
+                indices.insert(i);
             }
         };
 
@@ -298,7 +442,7 @@ int main() {
             long long c;
             cin >> c;
 
-            long long extra_v = v.empty() ? n : 0, extra_h = h.empty() ? m : 0;
+            long long extra_v = v.none() ? n : 0, extra_h = h.none() ? m : 0;
             auto cost = [&](const auto &monoid) {
                 auto v1 = monoid.sums[4], h1 = monoid.sums[5];
                 return monoid.sums[6] - monoid.count * v1 * h1 + extra_v * (monoid.sums[1] - monoid.count * h1) + extra_h * (monoid.sums[0] - monoid.count * v1);

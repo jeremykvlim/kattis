@@ -1,33 +1,152 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-struct DisjointSets {
-    vector<int> sets;
+struct HierarchicalBitset {
+    int n, c;
+    vector<vector<unsigned long long>> bits;
 
-    int find(int v) {
-        while (sets[v] >= 0) {
-            int p = sets[v];
-            if (sets[p] >= 0) sets[v] = sets[p];
-            v = p;
+    HierarchicalBitset(int n, bool full = false) : n(n), c(0) {
+        int m = n;
+        do {
+            m = (m >> 6) + !!(m & 63);
+            bits.emplace_back(m, 0);
+        } while (m > 1);
+        if (full) set();
+    }
+
+    bool test(int i) const {
+        return (bits[0][i >> 6] >> (i & 63)) & 1;
+    }
+
+    bool operator[](int i) const {
+        return test(i);
+    }
+
+    bool insert(int i) {
+        if (test(i)) return false;
+        c++;
+        for (auto &b : bits) {
+            auto &w = b[i >> 6];
+            auto temp = w;
+            w |= 1ULL << (i & 63);
+            if (temp) break;
+            i >>= 6;
         }
-        return v;
+        return true;
     }
 
-    pair<int, int> unite(int u, int v) {
-        int u_set = find(u), v_set = find(v);
-        if (u_set == v_set) return {u_set, -1};
-
-        if (sets[u_set] > sets[v_set]) swap(u_set, v_set);
-        sets[u_set] += sets[v_set];
-        sets[v_set] = u_set;
-        return {u_set, v_set};
+    bool erase(int i) {
+        if (!test(i)) return false;
+        c--;
+        for (auto &b : bits) {
+            auto &w = b[i >> 6];
+            w &= ~(1ULL << (i & 63));
+            if (w) break;
+            i >>= 6;
+        }
+        return true;
     }
 
-    int size(int v) {
-        return -sets[find(v)];
+    void set(int i, bool v = true) {
+        if (v) insert(i);
+        else erase(i);
     }
 
-    DisjointSets(int n) : sets(n, -1) {}
+    void flip(int i) {
+        set(i, !test(i));
+    }
+
+    int ceil(int i) const {
+        for (int h = 0; h < bits.size() && (i >> 6) < bits[h].size(); h++) {
+            auto w = bits[h][i >> 6] & (~0ULL << (i & 63));
+            if (!w) {
+                i = (i >> 6) + 1;
+                continue;
+            }
+
+            i = (i & ~63) + countr_zero(w);
+            for (int j = h - 1; ~j; j--) i = (i << 6) + countr_zero(bits[j][i]);
+            return i;
+        }
+        return n;
+    }
+
+    int floor(int i) const {
+        for (int h = 0; h < bits.size() && i >= 0; h++) {
+            auto w = bits[h][i >> 6] & (~0ULL >> (63 - (i & 63)));
+            if (!w) {
+                i = (i >> 6) - 1;
+                continue;
+            }
+
+            i = (i & ~63) + 63 - countl_zero(w);
+            for (int j = h - 1; ~j; j--) i = (i << 6) + 63 - countl_zero(bits[j][i]);
+            return i;
+        }
+        return -1;
+    }
+
+    int find_next(int i) const {
+        return i >= n - 1 ? n : ceil(i + 1);
+    }
+
+    int find_prev(int i) const {
+        return floor(i - 1);
+    }
+
+    int find_first() const {
+        return ceil(0);
+    }
+
+    int find_last() const {
+        return floor(n - 1);
+    }
+
+    int count() const {
+        return c;
+    }
+
+    bool none() const {
+        return !c;
+    }
+
+    bool any() const {
+        return !!c;
+    }
+
+    bool any(int l, int r) const {
+        return ceil(l) < r;
+    }
+
+    void clear() {
+        for (auto &b : bits) fill(b.begin(), b.end(), 0ULL);
+        c = 0;
+    }
+
+    void set() {
+        int m = n;
+        for (auto &b : bits) {
+            fill(b.begin(), b.end(), ~0ULL);
+            if (m & 63) b.back() = (1ULL << (m & 63)) - 1;
+            m = b.size();
+        }
+        c = n;
+    }
+
+    void build() {
+        if (n & 63) bits[0].back() &= (1ULL << (n & 63)) - 1;
+
+        c = 0;
+        for (auto w : bits[0]) c += popcount(w);
+
+        for (int h = 1; h < bits.size(); h++) {
+            auto &b = bits[h];
+            const auto &a = bits[h - 1];
+            fill(b.begin(), b.end(), 0ULL);
+            for (int i = 0; i < a.size(); i++)
+                if (a[i]) b[i >> 6] |= 1ULL << (i & 63);
+        }
+    }
 };
 
 int main() {
@@ -47,32 +166,19 @@ int main() {
     sort(seen.begin(), seen.end());
     int m = seen.size();
 
-    DisjointSets dsu1(n + 2);
-    vector<int> rep1(n + 2);
-    iota(rep1.begin(), rep1.end(), 0);
-
+    HierarchicalBitset bs(n + 1, true);
     for (int i = 2; i < n; i++)
-        if (!count[i]) {
-            auto [big, small] = dsu1.unite(i + 1, i);
-            if (small != -1) rep1[big] = max(rep1[big], rep1[small]);
-        }
+        if (!count[i]) bs.erase(i);
 
     vector<int> pos(m);
     for (int i = 0; i < m; i++) {
-        pos[i] = rep1[dsu1.find(seen[i] + 1)];
-
-        auto [big, small] = dsu1.unite(pos[i] + 1, pos[i]);
-        if (small != -1) rep1[big] = max(rep1[big], rep1[small]);
+        pos[i] = bs.ceil(seen[i] + 1);
+        bs.erase(pos[i]);
     }
 
-    DisjointSets dsu2(n + 2);
-    vector<int> rep2(n + 2);
-    iota(rep2.begin(), rep2.end(), 0);
-
-    for (int i : pos) {
-        auto [big, small] = dsu2.unite(i + 1, i);
-        if (small != -1) rep2[big] = max(rep2[big], rep2[small]);
-    }
+    bs.clear();
+    bs.set();
+    for (int i : pos) bs.erase(i);
 
     vector<int> q(n + 1);
     for (int i = 0; i < m; i++) q[pos[i]] = seen[i];
@@ -80,11 +186,9 @@ int main() {
     for (int p : seen) count[p]--;
     for (int i = n - 1; i; i--)
         while (count[i]--) {
-            int j = rep2[dsu2.find(i + 1)];
+            int j = bs.ceil(i + 1);
             q[j] = i;
-
-            auto [big, small] = dsu2.unite(j + 1, j);
-            if (small != -1) rep2[big] = max(rep2[big], rep2[small]);
+            bs.erase(j);
         }
 
     for (int i = 2; i <= n; i++) cout << q[i] << " ";
