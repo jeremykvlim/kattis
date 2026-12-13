@@ -159,7 +159,7 @@ struct PersistentSegmentTree {
     PersistentSegmentTree(int n) : n(n), roots{0}, ST(1), children{{0, 0}} {}
 
     int point_update(int i, const int &v, const int &pos) {
-        roots.emplace_back(point_update(roots[i], v, pos, 1, n));
+        roots.emplace_back(point_update(roots[i], v, pos, 0, n));
         return roots.size() - 1;
     }
 
@@ -181,7 +181,7 @@ struct PersistentSegmentTree {
     }
 
     Monoid range_query(int i, int l, int r) {
-        return range_query(roots[i], l, r, 1, n);
+        return range_query(roots[i], l, r, 0, n);
     }
 
     Monoid range_query(int i, int l, int r, int tl, int tr) {
@@ -202,9 +202,9 @@ int main() {
     cin >> n >> m >> Q;
 
     int k_max = 0;
-    vector<int> k(m + 1);
-    vector<vector<int>> seqs(m + 1);
-    for (int i = 1; i <= m; i++) {
+    vector<int> k(m);
+    vector<vector<int>> seqs(m);
+    for (int i = 0; i < m; i++) {
         cin >> k[i];
 
         k_max = max(k_max, k[i]);
@@ -212,13 +212,12 @@ int main() {
         for (int &x : seqs[i]) cin >> x;
     }
 
-    vector<vector<int>> roots(m + 1, {0});
-    PersistentSegmentTree pst(k_max + 2);
+    vector<vector<int>> roots(m, {0});
+    PersistentSegmentTree pst(k_max + 1);
     HierarchicalBitset bs(n + 1);
     vector<tuple<int, int, int, bool>> values(n + 1);
     bs.insert(0);
     bs.insert(n);
-
     int last = 0;
     while (Q--) {
         int q;
@@ -228,30 +227,30 @@ int main() {
             int xraw, praw;
             cin >> xraw >> praw;
 
-            int x = xraw ^ last, p = praw ^ last, l = p - 1, r = l + k[x];
+            int x = (xraw ^ last) - 1, p = (praw ^ last) - 1, r = p + k[x];
             if (!bs[r]) {
                 values[r] = values[bs.floor(r)];
                 bs.insert(r);
             }
-            for (int i = bs.ceil(l); i < r; i = bs.ceil(i)) bs.erase(i);
-            bs.insert(l);
-            values[l] = {x, p, (int) roots[x].size() - 1, true};
+            for (int i = bs.ceil(p); i < r; i = bs.ceil(i)) bs.erase(i);
+            bs.insert(p);
+            values[p] = {x, p, (int) roots[x].size() - 1, true};
         } else if (q == 2) {
             int praw;
             cin >> praw;
 
-            int p = praw ^ last;
-            auto [x, p1, i, active] = values[bs.floor(p - 1)];
+            int p = (praw ^ last) - 1;
+            auto [x, p1, i, active] = values[bs.floor(p)];
 
             last = 0;
-            if (active) last = (seqs[x][p - p1] + pst.range_query(roots[x][i], 1, p - p1 + 2).sum) & 255;
+            if (active) last = (seqs[x][p - p1] + pst.range_query(roots[x][i], 0, p - p1 + 1).sum) & 255;
             cout << last << "\n";
         } else {
             int xraw, lraw, rraw;
             cin >> xraw >> lraw >> rraw;
 
-            int x = xraw ^ last, l = lraw ^ last, r = rraw ^ last;
-            roots[x].emplace_back(pst.point_update(pst.point_update(roots[x].back(), 1, l), -1, r + 1));
+            int x = (xraw ^ last) - 1, l = (lraw ^ last) - 1, r = rraw ^ last;
+            roots[x].emplace_back(pst.point_update(pst.point_update(roots[x].back(), 1, l), -1, r));
         }
     }
 }

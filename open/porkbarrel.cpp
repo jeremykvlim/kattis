@@ -26,7 +26,7 @@ struct PersistentSegmentTree {
     PersistentSegmentTree(int n) : n(n), roots{0}, ST(1), children{{0, 0}} {}
 
     int point_update(int i, const int &v, const int &pos) {
-        roots.emplace_back(point_update(roots[i], v, pos, 1, n));
+        roots.emplace_back(point_update(roots[i], v, pos, 0, n));
         return roots.size() - 1;
     }
 
@@ -48,7 +48,7 @@ struct PersistentSegmentTree {
     }
 
     Monoid range_query(int i, int l, int r) {
-        return range_query(roots[i], l, r, 1, n);
+        return range_query(roots[i], l, r, 0, n);
     }
 
     Monoid range_query(int i, int l, int r, int tl, int tr) {
@@ -135,27 +135,27 @@ int main() {
         int n, m;
         cin >> n >> m;
 
-        vector<array<int, 3>> edges(m + 1);
-        vector<int> weights(m + 1);
-        for (int i = 1; i <= m; i++) {
+        vector<array<int, 3>> edges(m);
+        vector<int> weights(m);
+        for (int i = 0; i < m; i++) {
             cin >> edges[i][0] >> edges[i][1] >> edges[i][2];
 
             weights[i] = edges[i][2];
         }
-        sort(edges.begin() + 1, edges.end(), [](auto a1, auto a2) { return a1[2] > a2[2]; });
-        sort(weights.begin() + 1, weights.end());
+        sort(edges.begin(), edges.end(), [](auto a1, auto a2) { return a1[2] > a2[2]; });
+        sort(weights.begin(), weights.end());
 
         BottleneckTree<int> bt(n + 1);
-        PersistentSegmentTree pst(m + 1);
+        PersistentSegmentTree pst(m);
         vector<int> version(m + 1, 0);
-        for (int i = 1; i <= m; i++) {
+        for (int i = 0; i < m; i++) {
             auto [xi, yi, wi] = edges[i];
-            version[i] = pst.point_update(version[i - 1], wi, m - i + 1);
+            version[i + 1] = pst.point_update(version[i], wi, m - i - 1);
 
             int j = bt.add(xi, yi, {wi, i});
             if (j != -1) {
                 auto [xj, yj, wj] = edges[j];
-                version[i] = pst.point_update(version[i], -wj, m - j + 1);
+                version[i + 1] = pst.point_update(version[i + 1], -wj, m - j - 1);
             }
         }
 
@@ -167,8 +167,8 @@ int main() {
             int l, h;
             cin >> l >> h;
 
-            int i = m - (lower_bound(weights.begin() + 1, weights.end(), l - c) - weights.begin() - 1);
-            c = pst.range_query(version[i], 1, upper_bound(weights.begin() + 1, weights.end(), h - c) - weights.begin()).sum;
+            int i = weights.end() - lower_bound(weights.begin(), weights.end(), l - c);
+            c = pst.range_query(version[i], 0, upper_bound(weights.begin(), weights.end(), h - c) - weights.begin()).sum;
             cout << c << "\n";
         }
     }
