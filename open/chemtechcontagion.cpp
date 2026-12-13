@@ -6,21 +6,51 @@ struct FenwickTree {
     vector<T> BIT;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] += v;
     }
 
-    T pref_sum(int i) {
+    T prefix_sum(int i) {
         T sum = 0;
-        for (; i; i &= i - 1) sum += BIT[i];
+        for (; i; i &= i - 1) sum += BIT[i - 1];
         return sum;
     }
 
     T range_sum_query(int l, int r) {
         if (l >= r) return 0;
-        return pref_sum(r) - pref_sum(l);
+        return prefix_sum(r) - prefix_sum(l);
+    }
+
+    int lower_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] < k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    int upper_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] <= k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 0);
     }
 
     FenwickTree(int n) : BIT(n, 0) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] += BIT[i];
+        }
+    }
 };
 
 int main() {
@@ -114,12 +144,12 @@ int main() {
         sweep[v].emplace_back(u);
     }
 
-    FenwickTree<long long> fw(n + 1);
+    FenwickTree<long long> fw(n);
     vector<int> visits(n, 0);
     auto dfs2 = [&](auto &&self, int v = 0, int prev = -1) -> void {
         for (int u : sweep[v]) {
-            fw.update(in[u] + 1, 1);
-            fw.update(out[u] + 1, -1);
+            fw.update(in[u], 1);
+            fw.update(out[u], -1);
             visits[u]++;
         }
 
@@ -132,8 +162,8 @@ int main() {
             if (u != prev) self(self, u, v);
 
         for (int u : sweep[v]) {
-            fw.update(in[u] + 1, -1);
-            fw.update(out[u] + 1, 1);
+            fw.update(in[u], -1);
+            fw.update(out[u], 1);
             visits[u]--;
         }
     };

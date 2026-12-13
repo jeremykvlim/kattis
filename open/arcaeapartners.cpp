@@ -8,16 +8,26 @@ struct FenwickTree {
     T unit;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] = f(BIT[i], v);
+        for (; i < BIT.size(); i |= i + 1) BIT[i] = f(BIT[i], v);
     }
 
-    T range_query(int i) {
+    T prefix_query(int i) {
         T v = unit;
-        for (; i; i &= i - 1) v = f(v, BIT[i]);
+        for (; i; i &= i - 1) v = f(v, BIT[i - 1]);
         return v;
     }
 
+    void reset() {
+        fill(BIT.begin(), BIT.end(), unit);
+    }
+
     FenwickTree(int n, function<T(T, T)> func, T unit) : BIT(n, unit), f(move(func)), unit(unit) {}
+    FenwickTree(const vector<T> &a, function<T(T, T)> func, T unit) : BIT(a), f(move(func)), unit(unit) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] = f(BIT[j], BIT[i]);
+        }
+    }
 };
 
 int main() {
@@ -43,17 +53,17 @@ int main() {
     p.erase(unique(p.begin(), p.end()), p.end());
     int count = p.size();
 
-    for (auto &v : values) v[1] = lower_bound(p.begin(), p.end(), v[1]) - p.begin() + 1;
+    for (auto &v : values) v[1] = lower_bound(p.begin(), p.end(), v[1]) - p.begin();
     sort(values.begin(), values.end(), [&](auto v1, auto v2) { return v1[0] != v2[0] ? v1[0] > v2[0] : v1[1] < v2[1]; });
 
-    vector<FenwickTree<int>> fws(max(n, k) + 1, FenwickTree<int>(count + 1, [](int x, int y) { return max(x, y); }, 0));
+    vector<FenwickTree<int>> fws(max(n, k) + 1, FenwickTree<int>(count, [](int x, int y) { return max(x, y); }, 0));
     for (auto [g, j, b] : values)
         if (!b)
-            for (int i = 0; i <= k; i++) fws[i].update(j, fws[i].range_query(j) + 1);
+            for (int i = 0; i <= k; i++) fws[i].update(j, fws[i].prefix_query(j + 1) + 1);
         else
-            for (int i = k; i; i--) fws[i].update(j, fws[i - 1].range_query(j) + 1);
+            for (int i = k; i; i--) fws[i].update(j, fws[i - 1].prefix_query(j + 1) + 1);
 
     int d = 0;
-    for (int i = 1; i <= n; i++) d = max(d, fws[i].range_query(count));
+    for (int i = 1; i <= n; i++) d = max(d, fws[i].prefix_query(count));
     cout << d;
 }

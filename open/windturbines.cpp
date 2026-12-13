@@ -6,21 +6,51 @@ struct FenwickTree {
     vector<T> BIT;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] += v;
     }
 
-    T pref_sum(int i) {
+    T prefix_sum(int i) {
         T sum = 0;
-        for (; i; i &= i - 1) sum += BIT[i];
+        for (; i; i &= i - 1) sum += BIT[i - 1];
         return sum;
     }
 
     T range_sum_query(int l, int r) {
         if (l >= r) return 0;
-        return pref_sum(r) - pref_sum(l);
+        return prefix_sum(r) - prefix_sum(l);
+    }
+
+    int lower_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] < k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    int upper_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] <= k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 0);
     }
 
     FenwickTree(int n) : BIT(n, 0) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] += BIT[i];
+        }
+    }
 };
 
 struct DisjointSets {
@@ -320,17 +350,17 @@ int main() {
     }
 
     vector<int> prev(krt.n + 1, -1);
-    FenwickTree<long long> fw(n + 1);
-    vector<long long> cost(Q, 0LL);
+    FenwickTree<long long> fw(n);
+    vector<long long> cost(Q, 0);
     for (int r = 0; r < n; r++) {
         for (auto [l, i] : sweep[r]) {
             if (prev[i] >= l) continue;
-            if (~prev[i]) fw.update(prev[i] + 1, -krt.weight[i]);
+            if (~prev[i]) fw.update(prev[i], -krt.weight[i]);
             prev[i] = l;
-            fw.update(l + 1, krt.weight[i]);
+            fw.update(l, krt.weight[i]);
         }
 
-        for (auto [l, q] : queries[r]) cost[q] = base - (fw.pref_sum(n) - fw.pref_sum(l));
+        for (auto [l, q] : queries[r]) cost[q] = base - (fw.range_sum_query(l, n));
     }
 
     for (auto c : cost) cout << c << "\n";

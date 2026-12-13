@@ -8,16 +8,26 @@ struct FenwickTree {
     T unit;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] = f(BIT[i], v);
+        for (; i < BIT.size(); i |= i + 1) BIT[i] = f(BIT[i], v);
     }
 
-    T range_query(int i) {
+    T prefix_query(int i) {
         T v = unit;
-        for (; i; i &= i - 1) v = f(v, BIT[i]);
+        for (; i; i &= i - 1) v = f(v, BIT[i - 1]);
         return v;
     }
 
+    void reset() {
+        fill(BIT.begin(), BIT.end(), unit);
+    }
+
     FenwickTree(int n, function<T(T, T)> func, T unit) : BIT(n, unit), f(move(func)), unit(unit) {}
+    FenwickTree(const vector<T> &a, function<T(T, T)> func, T unit) : BIT(a), f(move(func)), unit(unit) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] = f(BIT[j], BIT[i]);
+        }
+    }
 };
 
 int main() {
@@ -36,13 +46,13 @@ int main() {
     }
 
     vector<int> score(n);
-    FenwickTree<long long> fw(p_max + 2, [](auto x, auto y) { return min(x, y); }, LLONG_MAX);
+    FenwickTree<int> fw(p_max + 1, [](int x, int y) { return min(x, y); }, n);
     for (int i = n - 1; ~i; i--) {
-        score[i] = fw.range_query(p[i] + 1) - 1;
-        fw.update(p[i] + 1, i + 1);
+        score[i] = fw.prefix_query(p[i] + 1);
+        fw.update(p[i], i);
     }
 
     for (int i = 0; i < n; i++)
-        if (score[i] < 1) cout << "infinity\n";
+        if (score[i] == n) cout << "infinity\n";
         else cout << score[i] - i << "\n";
 }

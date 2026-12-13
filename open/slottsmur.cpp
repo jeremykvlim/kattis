@@ -3,24 +3,53 @@ using namespace std;
 
 template <typename T>
 struct FenwickTree {
-    int n;
     vector<T> BIT;
 
-    FenwickTree(int n) : n(n), BIT(n, 0) {}
-
     void update(int i, T v) {
-        for (; i < n; i += i & -i) BIT[i] += v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] += v;
     }
 
-    T pref_sum(int i) {
+    T prefix_sum(int i) {
         T sum = 0;
-        for (; i; i &= i - 1) sum += BIT[i];
+        for (; i; i &= i - 1) sum += BIT[i - 1];
         return sum;
     }
 
     T range_sum_query(int l, int r) {
         if (l >= r) return 0;
-        return pref_sum(r) - pref_sum(l);
+        return prefix_sum(r) - prefix_sum(l);
+    }
+
+    int lower_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] < k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    int upper_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] <= k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 0);
+    }
+
+    FenwickTree(int n) : BIT(n, 0) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] += BIT[i];
+        }
     }
 };
 
@@ -159,16 +188,12 @@ int main() {
     int n, q;
     cin >> n >> q;
 
-    vector<int> h(n + 1);
-    FenwickTree<long long> fw(n + 1);
-    for (int i = 1; i <= n; i++) {
-        cin >> h[i];
-
-        fw.update(i, h[i]);
-    }
+    vector<long long> h(n);
+    for (auto &hi : h) cin >> hi;
+    FenwickTree<long long> fw(h);
 
     vector<pair<int, int>> a(n);
-    for (int i = 0; i < n; i++) a[i] = {h[i + 1], i + 1};
+    for (int i = 0; i < n; i++) a[i] = {h[i], i + 1};
     PURQSegmentTree st(bit_ceil((unsigned) n), a);
     while (q--) {
         int t;
@@ -177,16 +202,18 @@ int main() {
         if (t == 1) {
             int l, r;
             cin >> l >> r;
+            l--;
 
-            auto [_, pos_l, pos_r, h_max, __, ___] = st.range_query(l - 1, r);
-            cout << st.pref_sum(l, pos_r) + st.suff_sum(pos_l, r) - (pos_r - pos_l + 1) * h_max - fw.range_sum_query(l - 1, r) << "\n";
+            auto [_, pos_l, pos_r, h_max, __, ___] = st.range_query(l, r);
+            cout << st.pref_sum(l + 1, pos_r) + st.suff_sum(pos_l, r) - (pos_r - pos_l + 1) * h_max - fw.range_sum_query(l, r) << "\n";
         } else {
             int i, w;
             cin >> i >> w;
+            i--;
 
             h[i] += w;
             fw.update(i, w);
-            st.point_update(i - 1, {h[i], i});
+            st.point_update(i, {h[i], i + 1});
         }
     }
 }

@@ -139,21 +139,51 @@ struct FenwickTree {
     vector<T> BIT;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] += v;
     }
 
-    T pref_sum(int i) {
+    T prefix_sum(int i) {
         T sum = 0;
-        for (; i; i &= i - 1) sum += BIT[i];
+        for (; i; i &= i - 1) sum += BIT[i - 1];
         return sum;
     }
 
     T range_sum_query(int l, int r) {
         if (l >= r) return 0;
-        return pref_sum(r) - pref_sum(l);
+        return prefix_sum(r) - prefix_sum(l);
+    }
+
+    int lower_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] < k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    int upper_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] <= k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 0);
     }
 
     FenwickTree(int n) : BIT(n, 0) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] += BIT[i];
+        }
+    }
 };
 
 struct PURQSegmentTree {
@@ -213,9 +243,9 @@ int main() {
     int n, Q;
     cin >> n >> Q;
 
-    vector<int> a(n + 1);
+    vector<int> a(n);
     vector<pair<int, int>> deduped;
-    for (int i = 1; i <= n; i++) {
+    for (int i = 0; i < n; i++) {
         cin >> a[i];
 
         deduped.emplace_back(a[i], i);
@@ -227,6 +257,7 @@ int main() {
 
         if (q == 1) {
             cin >> i;
+            i--;
 
             deduped.emplace_back(t, i);
         }
@@ -237,7 +268,7 @@ int main() {
     for (auto &[q, t, i] : queries)
         if (q == 1) t = lower_bound(deduped.begin(), deduped.end(), make_pair(t, i)) - deduped.begin();
 
-    vector<int> count(n + 1), l1(n + 1, n + 1), r1(n + 1, 0), l2(n + 1), r2(n + 1), seen(n + 1);
+    vector<int> count(n + 1), l1(n + 1, n), r1(n + 1, -1), l2(n + 1), r2(n + 1), seen(n);
     HierarchicalBitset active(deduped.size());
     for (int k = 0; k < deduped.size(); k++) {
         auto [t, i] = deduped[k];
@@ -250,7 +281,7 @@ int main() {
         }
     }
 
-    FenwickTree<int> fw_l1(n + 1), fw_r1(n + 1), fw_l2(n + 1), fw_r2(n + 1);
+    FenwickTree<int> fw_l1(n), fw_r1(n), fw_l2(n), fw_r2(n);
     PURQSegmentTree st(n);
     auto calc = [&](int t) {
         if (count[t] >= 2) {
@@ -260,7 +291,7 @@ int main() {
             fw_r1.update(r1[t], count[t] - 1);
             fw_l2.update(l2[t], 1);
             fw_r2.update(r2[t], 1);
-            st.point_update(l1[t] - 1, r1[t]);
+            st.point_update(l1[t], r1[t] + 1);
         }
     };
     for (int t = 1; t <= n; t++) calc(t);
@@ -271,7 +302,7 @@ int main() {
             fw_r1.update(r1[t], 1 - count[t]);
             fw_l2.update(l2[t], -1);
             fw_r2.update(r2[t], -1);
-            st.point_update(l1[t] - 1, 0);
+            st.point_update(l1[t], 0);
         }
 
         int i = deduped[k].second;
@@ -284,8 +315,8 @@ int main() {
         } else {
             active.erase(k);
             if (!count[t]) {
-                l1[t] = n + 1;
-                r1[t] = 0;
+                l1[t] = n;
+                r1[t] = -1;
             } else {
                 if (l1[t] == i) l1[t] = deduped[active.find_next(k)].second;
                 if (r1[t] == i) r1[t] = deduped[active.find_prev(k)].second;
@@ -304,13 +335,13 @@ int main() {
             }
         } else {
             if (count[t] < 2 ||
-                l1[t] > 1 && fw_l2.pref_sum(l1[t] - 1) ||
-                r1[t] < n && fw_r2.range_sum_query(r1[t], n) > 0 ||
-                l1[t] > 1 && st.range_query(0, l1[t] - 1).value > r1[t]) {
+                fw_l2.prefix_sum(l1[t]) ||
+                fw_r2.range_sum_query(r1[t] + 1, n) > 0 ||
+                l1[t] && st.range_query(0, l1[t]).value > r1[t] + 1) {
                 cout << "-1\n";
                 continue;
             }
 
-            cout << (l1[t] > 1 ? fw_l1.range_sum_query(0, l1[t] - 1) : 0) + (r1[t] < n ? fw_r1.range_sum_query(r1[t], n) : 0) << "\n";
+            cout << fw_l1.prefix_sum(l1[t]) + fw_r1.range_sum_query(r1[t] + 1, n) << "\n";
         }
 }

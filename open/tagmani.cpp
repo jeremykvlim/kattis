@@ -8,16 +8,26 @@ struct FenwickTree {
     T unit;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] = f(BIT[i], v);
+        for (; i < BIT.size(); i |= i + 1) BIT[i] = f(BIT[i], v);
     }
 
-    T range_query(int i) {
+    T prefix_query(int i) {
         T v = unit;
-        for (; i; i &= i - 1) v = f(v, BIT[i]);
+        for (; i; i &= i - 1) v = f(v, BIT[i - 1]);
         return v;
     }
 
+    void reset() {
+        fill(BIT.begin(), BIT.end(), unit);
+    }
+
     FenwickTree(int n, function<T(T, T)> func, T unit) : BIT(n, unit), f(move(func)), unit(unit) {}
+    FenwickTree(const vector<T> &a, function<T(T, T)> func, T unit) : BIT(a), f(move(func)), unit(unit) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] = f(BIT[j], BIT[i]);
+        }
+    }
 };
 
 template <typename T, typename F>
@@ -93,7 +103,7 @@ int main() {
     }
 
     vector<FenwickTree<int>> fws;
-    for (int c = 0; c <= n; c++) fws.emplace_back(times[c].size() + 1, [](int x, int y) { return max(x, y); }, 0);
+    for (int c = 0; c <= n; c++) fws.emplace_back(times[c].size(), [](int x, int y) { return max(x, y); }, 0);
 
     for (int i = 0; i < k; i++) {
         auto [u, v, t, d] = trains[i];
@@ -101,13 +111,13 @@ int main() {
         for (auto [c, dist] : centroids[v])
             if (!times[c].empty()) {
                 int j = lower_bound(times[c].begin(), times[c].end(), dist + t + d) - times[c].begin();
-                if (j < times[c].size()) dp = max(dp, fws[c].range_query(times[c].size() - j));
+                if (j < times[c].size()) dp = max(dp, fws[c].prefix_query(times[c].size() - j));
             }
 
         for (auto [c, dist] : centroids[u])
             if (!times[c].empty()) {
                 int j = lower_bound(times[c].begin(), times[c].end(), t - dist) - times[c].begin();
-                fws[c].update(times[c].size() - j, dp + 1);
+                fws[c].update(times[c].size() - 1 - j, dp + 1);
             }
     }
 
@@ -116,7 +126,7 @@ int main() {
         for (auto [c, dist] : centroids[v])
             if (!times[c].empty()) {
                 int j = lower_bound(times[c].begin(), times[c].end(), dist) - times[c].begin();
-                if (j < times[c].size()) x = max(x, fws[c].range_query(times[c].size() - j));
+                if (j < times[c].size()) x = max(x, fws[c].prefix_query(times[c].size() - j));
             }
         cout << x << " ";
     }

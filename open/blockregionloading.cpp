@@ -6,21 +6,51 @@ struct FenwickTree {
     vector<T> BIT;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] += v;
     }
 
-    T pref_sum(int i) {
+    T prefix_sum(int i) {
         T sum = 0;
-        for (; i; i &= i - 1) sum += BIT[i];
+        for (; i; i &= i - 1) sum += BIT[i - 1];
         return sum;
     }
 
     T range_sum_query(int l, int r) {
         if (l >= r) return 0;
-        return pref_sum(r) - pref_sum(l);
+        return prefix_sum(r) - prefix_sum(l);
+    }
+
+    int lower_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] < k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    int upper_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] <= k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 0);
     }
 
     FenwickTree(int n) : BIT(n, 0) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] += BIT[i];
+        }
+    }
 };
 
 int main() {
@@ -41,7 +71,7 @@ int main() {
     zs.erase(unique(zs.begin(), zs.end()), zs.end());
 
     vector<array<int, 4>> sweep;
-    for (auto [x, y, z] : points) sweep.push_back({x, y, (int) (lower_bound(zs.begin(), zs.end(), z) - zs.begin()) + 1, 0});
+    for (auto [x, y, z] : points) sweep.push_back({x, y, (int) (lower_bound(zs.begin(), zs.end(), z) - zs.begin()), 0});
 
     for (int q = 0; q < Q; q++) {
         int x1, y1, z1, x2, y2, z2;
@@ -64,7 +94,7 @@ int main() {
 
     auto temp = sweep;
     vector<int> count(Q);
-    FenwickTree<int> fw(zs.size() + 1);
+    FenwickTree<int> fw(zs.size());
     auto dnc = [&](auto &&self, int l, int r, auto &from, auto &to) -> void {
         if (l + 1 >= r) {
             if (l + 1 == r) to[l] = from[l];
@@ -83,7 +113,7 @@ int main() {
             }
 
             if (from[k][3]) {
-                int q = from[k][3], c = fw.pref_sum(from[k][2]);
+                int q = from[k][3], c = fw.prefix_sum(from[k][2]);
                 if (q > 0) count[q - 1] += c;
                 else count[-q - 1] -= c;
             }

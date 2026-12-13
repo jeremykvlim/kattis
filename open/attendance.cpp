@@ -6,21 +6,51 @@ struct FenwickTree {
     vector<T> BIT;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] += v;
     }
 
-    T pref_sum(int i) {
+    T prefix_sum(int i) {
         T sum = 0;
-        for (; i; i &= i - 1) sum += BIT[i];
+        for (; i; i &= i - 1) sum += BIT[i - 1];
         return sum;
     }
 
     T range_sum_query(int l, int r) {
         if (l >= r) return 0;
-        return pref_sum(r) - pref_sum(l);
+        return prefix_sum(r) - prefix_sum(l);
+    }
+
+    int lower_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] < k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    int upper_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] <= k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 0);
     }
 
     FenwickTree(int n) : BIT(n, 0) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] += BIT[i];
+        }
+    }
 };
 
 int main() {
@@ -31,44 +61,50 @@ int main() {
     cin >> n >> m;
 
     vector<int> students(m), order(n);
-    for (int &a : students) cin >> a;
-    for (int &b : order) cin >> b;
+    for (int &a : students) {
+        cin >> a;
+        a--;
+    }
+    for (int &b : order) {
+        cin >> b;
+        b--;
+    }
 
     vector<bool> inspected(n);
     vector<int> inspections;
-    int curr = 0;
-    for (int a : students)
-        if (inspected[a - 1]) inspections.emplace_back(a - 1);
+    for (int i = 0; int a : students)
+        if (inspected[a]) inspections.emplace_back(a);
         else
-            while (!inspected[a - 1]) {
-                inspected[order[curr] - 1] = true;
-                inspections.emplace_back(order[curr++] - 1);
+            while (!inspected[a]) {
+                inspected[order[i]] = true;
+                inspections.emplace_back(order[i++]);
             }
 
     int k = inspections.size();
     cout << k << "\n";
 
     vector<vector<int>> indices(n);
-    for (int i = 0; i < k; i++) indices[inspections[i]].emplace_back(i + 1);
-    for (int i = 0; i < n; i++) indices[i].emplace_back(i + 1e7);
+    for (int i = 0; i < k; i++) indices[inspections[i]].emplace_back(i);
+    for (int i = 0; i < n; i++) indices[i].emplace_back(k);
 
-    FenwickTree<int> fw(k + 1);
-    vector<bool> attend(k + 1, false);
+    vector<int> attend(k, 0);
+    for (auto &i : indices)
+        if (i.front() < k) attend[i.front()] = 1;
+
+    FenwickTree<int> fw(attend);
     auto process = [&](int i, int value) {
-        if (i <= k) {
+        if (i < k) {
             attend[i] = value == 1;
             fw.update(i, value);
         }
     };
-    for (auto i : indices) process(i[0], 1);
 
-    curr = 0;
-    for (int i = 0; i < k; i++) {
-        while (!attend[curr]) curr++;
+    for (int _ = 0, i = 0; _ < k; _++) {
+        for (; !attend[i]; i++);
 
-        int next = *upper_bound(indices[inspections[curr - 1]].begin(), indices[inspections[curr - 1]].end(), curr);
-        process(curr, -1);
-        cout << fw.pref_sum(min(next, k)) + 1 << " ";
-        process(next, 1);
+        int j = *upper_bound(indices[inspections[i]].begin(), indices[inspections[i]].end(), i);
+        process(i, -1);
+        cout << fw.prefix_sum(j) + 1 << " ";
+        process(j, 1);
     }
 }

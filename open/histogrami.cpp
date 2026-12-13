@@ -6,21 +6,51 @@ struct FenwickTree {
     vector<T> BIT;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] += v;
     }
 
-    T pref_sum(int i) {
+    T prefix_sum(int i) {
         T sum = 0;
-        for (; i; i &= i - 1) sum += BIT[i];
+        for (; i; i &= i - 1) sum += BIT[i - 1];
         return sum;
     }
 
     T range_sum_query(int l, int r) {
         if (l >= r) return 0;
-        return pref_sum(r) - pref_sum(l);
+        return prefix_sum(r) - prefix_sum(l);
+    }
+
+    int lower_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] < k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    int upper_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] <= k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 0);
     }
 
     FenwickTree(int n) : BIT(n, 0) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] += BIT[i];
+        }
+    }
 };
 
 int main() {
@@ -65,15 +95,13 @@ int main() {
         fw_sum.update(y_h[x], y_h[x]);
 
         for (int y : y_s[x]) {
-            int X = indices[y];
-
-            int lc = fw_count.pref_sum(y - 1), uc = fw_count.range_sum_query(y, max_y_h);
-            auto ls = fw_sum.pref_sum(y - 1), us = fw_sum.range_sum_query(y, max_y_h);
-
-            if (~X) {
+            int lc = fw_count.prefix_sum(y), uc = fw_count.range_sum_query(y + 1, max_y_h + 1);
+            auto ls = fw_sum.prefix_sum(y), us = fw_sum.range_sum_query(y + 1, max_y_h + 1);
+            if (~indices[y]) {
                 long long delta = g & 1 ? lc - lower_count[y] + uc - upper_count[y]
                                         : us - upper_sum[y] - ls + lower_sum[y] + (long long) y * (lc - lower_count[y]) - (long long) y * (uc - upper_count[y]);
 
+                int X = indices[y];
                 if (d[x] > d[X] + delta) {
                     d[x] = d[X] + delta;
                     p[x] = {X, y};

@@ -6,31 +6,51 @@ struct FenwickTree {
     vector<T> BIT;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] += v;
     }
 
-    T pref_sum(int i) {
+    T prefix_sum(int i) {
         T sum = 0;
-        for (; i; i &= i - 1) sum += BIT[i];
+        for (; i; i &= i - 1) sum += BIT[i - 1];
         return sum;
     }
 
     T range_sum_query(int l, int r) {
         if (l >= r) return 0;
-        return pref_sum(r) - pref_sum(l);
+        return prefix_sum(r) - prefix_sum(l);
+    }
+
+    int lower_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] < k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
     }
 
     int upper_bound(T k) {
         int i = 0;
-        for (int m = bit_floor(BIT.size() - 1); m; m >>= 1)
-            if (i + m < BIT.size() && BIT[i + m] <= k) {
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] <= k) {
                 i += m;
-                k -= BIT[i];
+                k -= BIT[i - 1];
             }
-        return i + 1;
+        return i;
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 0);
     }
 
     FenwickTree(int n) : BIT(n, 0) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] += BIT[i];
+        }
+    }
 };
 
 struct PURQSegmentTree {
@@ -112,9 +132,9 @@ int main() {
     vector<long long> f(n);
     for (int i = 0; i < n; i++) f[i] = fun(i);
 
-    FenwickTree<long long> fw(n + 1);
-    for (int i = 0; i < n; i++) fw.update(i + 1, h[i] + h[i + 1]);
-
+    vector<long long> cost(n);
+    for (int i = 0; i < n; i++) cost[i] = h[i] + h[i + 1];
+    FenwickTree<long long> fw(cost);
     PURQSegmentTree st(n, f);
     while (q--) {
         int t;
@@ -129,17 +149,17 @@ int main() {
             h[i] = v;
             if (i) {
                 st.point_update(i - 1, f[i - 1] = fun(i - 1));
-                fw.update(i, d);
+                fw.update(i - 1, d);
             }
             if (i < n) {
                 st.point_update(i, f[i] = fun(i));
-                fw.update(i + 1, d);
+                fw.update(i, d);
             }
         } else {
             int x;
             long long k;
             cin >> x >> k;
-            cout << st.range_query(0, fw.upper_bound(fw.pref_sum(x) + k) - 1).value << "\n";
+            cout << st.range_query(0, fw.upper_bound(fw.prefix_sum(x) + k)).value << "\n";
         }
     }
 }

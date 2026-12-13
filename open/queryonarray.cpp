@@ -477,21 +477,51 @@ struct FenwickTree {
     vector<T> BIT;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] += v;
     }
 
-    T pref_sum(int i) {
+    T prefix_sum(int i) {
         T sum = 0;
-        for (; i; i &= i - 1) sum += BIT[i];
+        for (; i; i &= i - 1) sum += BIT[i - 1];
         return sum;
     }
 
     T range_sum_query(int l, int r) {
         if (l >= r) return 0;
-        return pref_sum(r) - pref_sum(l);
+        return prefix_sum(r) - prefix_sum(l);
+    }
+
+    int lower_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] < k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    int upper_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] <= k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 0);
     }
 
     FenwickTree(int n) : BIT(n, 0) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] += BIT[i];
+        }
+    }
 };
 
 int main() {
@@ -501,7 +531,7 @@ int main() {
     int n, m;
     cin >> n >> m;
 
-    vector<FenwickTree<modint>> fws(8, FenwickTree<modint>(n + 2));
+    vector<FenwickTree<modint>> fws(8, FenwickTree<modint>(n));
     auto pow_sum = [&](int i, modint z) -> modint {
         if (z <= (modint) 0) return 0;
         if (!i) return z;
@@ -515,14 +545,15 @@ int main() {
         int t;
         modint x, y;
         cin >> t >> x >> y;
+        int l = x() - 1, r = y();
 
-        auto pref = [&](modint z) {
+        auto pref = [&](int z) {
             modint sum = 0;
-            for (int i = 0; i < 4; i++) sum += fws[i].pref_sum(z()) * pow_sum(i, z) + fws[i + 4].pref_sum(z());
+            for (int i = 0; i < 4; i++) sum += fws[i].prefix_sum(z) * pow_sum(i, z) + fws[i + 4].prefix_sum(z);
             return sum;
         };
 
-        if (!t) cout << pref(y) - pref(x - 1) << "\n";
+        if (!t) cout << pref(r) - pref(l) << "\n";
         else {
             int sgn = t == 1 ? 1 : -1;
             c[0] = sgn * (-x * x * x + 6 * x * x - 11 * x + 6);
@@ -531,10 +562,10 @@ int main() {
             c[3] = sgn;
 
             for (int i = 0; i < 4; i++) {
-                fws[i].update(x(), c[i]);
-                fws[i].update(y() + 1, -c[i]);
-                fws[i + 4].update(x(), -c[i] * pow_sum(i, x - 1));
-                fws[i + 4].update(y() + 1, c[i] * pow_sum(i, y));
+                fws[i].update(l, c[i]);
+                fws[i].update(r, -c[i]);
+                fws[i + 4].update(l, -c[i] * pow_sum(i, x - 1));
+                fws[i + 4].update(r, c[i] * pow_sum(i, y));
             }
         }
     }

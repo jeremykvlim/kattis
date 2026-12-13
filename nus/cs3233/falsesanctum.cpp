@@ -139,21 +139,51 @@ struct FenwickTree {
     vector<T> BIT;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] += v;
     }
 
-    T pref_sum(int i) {
+    T prefix_sum(int i) {
         T sum = 0;
-        for (; i; i &= i - 1) sum += BIT[i];
+        for (; i; i &= i - 1) sum += BIT[i - 1];
         return sum;
     }
 
     T range_sum_query(int l, int r) {
         if (l >= r) return 0;
-        return pref_sum(r) - pref_sum(l);
+        return prefix_sum(r) - prefix_sum(l);
+    }
+
+    int lower_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] < k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    int upper_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] <= k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 0);
     }
 
     FenwickTree(int n) : BIT(n, 0) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] += BIT[i];
+        }
+    }
 };
 
 int main() {
@@ -163,20 +193,20 @@ int main() {
     int n, Q;
     string s;
     cin >> n >> Q >> s;
-    s = " " + s;
 
     auto sq = [](long long x) { return x * x; };
 
-    FenwickTree<long long> fw(n + 1);
-    HierarchicalBitset bs(n + 1);
-    bs.insert(1);
-    for (int i = 2, l = 1; i <= n + 1; i++)
-        if (i == n + 1 || s[i] != s[i - 1]) {
-            fw.update(l, sq(i - l));
-            if (i <= n) bs.insert(i);
+    vector<long long> runs(n);
+    HierarchicalBitset bs(n);
+    bs.insert(0);
+    for (int i = 1, l = 0; i <= n; i++)
+        if (i == n || s[i] != s[i - 1]) {
+            runs[l] = sq(i - l);
+            if (i < n) bs.insert(i);
             l = i;
         }
 
+    FenwickTree<long long> fw(runs);
     auto toggle = [&](int i) {
         int l = bs.find_prev(i);
         if (bs.test(i)) {
@@ -200,18 +230,20 @@ int main() {
             int i;
             char c;
             cin >> i >> c;
+            i--;
 
             if (s[i] == c) continue;
-            if (i > 1 && (s[i - 1] == s[i]) != (s[i - 1] == c)) toggle(i);
-            if (i < n && (s[i + 1] == s[i]) != (s[i + 1] == c)) toggle(i + 1);
+            if (i > 0 && (s[i - 1] == s[i]) != (s[i - 1] == c)) toggle(i);
+            if (i + 1 < n && (s[i + 1] == s[i]) != (s[i + 1] == c)) toggle(i + 1);
             s[i] = c;
         } else if (q == 2) {
             int l, r;
             cin >> l >> r;
+            l--;
 
-            int il = bs.floor(l), ir = bs.floor(r);
-            if (il == ir) cout << sq(r - l + 1) << "\n";
-            else cout << fw.range_sum_query(il, ir - 1) + sq(bs.find_next(il) - l) + sq(r - ir + 1) << "\n";
+            int il = bs.floor(l), ir = bs.floor(r - 1);
+            if (il == ir) cout << sq(r - l) << "\n";
+            else cout << fw.range_sum_query(bs.find_next(il), ir) + sq(bs.find_next(il) - l) + sq(r - ir) << "\n";
         }
     }
 }

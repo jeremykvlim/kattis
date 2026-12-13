@@ -477,21 +477,51 @@ struct FenwickTree {
     vector<T> BIT;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] += v;
     }
 
-    T pref_sum(int i) {
+    T prefix_sum(int i) {
         T sum = 0;
-        for (; i; i &= i - 1) sum += BIT[i];
+        for (; i; i &= i - 1) sum += BIT[i - 1];
         return sum;
     }
 
     T range_sum_query(int l, int r) {
         if (l >= r) return 0;
-        return pref_sum(r) - pref_sum(l);
+        return prefix_sum(r) - prefix_sum(l);
+    }
+
+    int lower_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] < k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    int upper_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] <= k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 0);
     }
 
     FenwickTree(int n) : BIT(n, 0) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] += BIT[i];
+        }
+    }
 };
 
 int main() {
@@ -501,20 +531,25 @@ int main() {
     int n, c, T;
     cin >> n >> c >> T;
 
-    vector<vector<modint>> pows(c + 1, vector<modint>(100));
+    vector<vector<modint>> pows(c + 1, vector<modint>(101));
     for (int p = 1; p <= c; p++) {
         pows[p][0] = 1;
         for (int i = 1; i <= 100; i++) pows[p][i] = pows[p][i - 1] * p;
     }
 
-    vector<int> ranges(n + 1);
-    vector<FenwickTree<modint>> fws(101, FenwickTree<modint>(n + 1));
-    for (int p = 1; p <= n; p++) {
+    vector<int> ranges(n);
+    for (int p = 0; p < n; p++) {
         int l, h;
         cin >> l >> h;
 
         ranges[p] = h - l + 1;
-        for (int i = 1; i <= 100; i++) fws[i].update(p, pows[ranges[p]][i]);
+    }
+
+    vector<FenwickTree<modint>> fws;
+    vector<modint> weights(n);
+    for (int i = 1; i <= 100; i++) {
+        for (int p = 0; p < n; p++) weights[p] = pows[ranges[p]][i];
+        fws.emplace_back(weights);
     }
 
     vector<modint> sums(101), dp(101);
@@ -525,9 +560,10 @@ int main() {
         if (!q) {
             int a, b, k;
             cin >> a >> b >> k;
+            a--;
 
             for (int i = 1; i <= k; i++) {
-                sums[i] = fws[i].range_sum_query(a - 1, b);
+                sums[i] = fws[i - 1].range_sum_query(a, b);
                 if (!(i & 1)) sums[i] *= -1;
             }
 
@@ -541,8 +577,9 @@ int main() {
         } else {
             int p, s, t;
             cin >> p >> s >> t;
+            p--;
 
-            for (int i = 1; i <= 100; i++) fws[i].update(p, pows[t - s + 1][i] - pows[ranges[p]][i]);
+            for (int i = 1; i <= 100; i++) fws[i - 1].update(p, pows[t - s + 1][i] - pows[ranges[p]][i]);
             ranges[p] = t - s + 1;
         }
     }

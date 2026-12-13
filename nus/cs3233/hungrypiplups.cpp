@@ -6,21 +6,51 @@ struct FenwickTree {
     vector<T> BIT;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] += v;
     }
 
-    T pref_sum(int i) {
+    T prefix_sum(int i) {
         T sum = 0;
-        for (; i; i &= i - 1) sum += BIT[i];
+        for (; i; i &= i - 1) sum += BIT[i - 1];
         return sum;
     }
 
     T range_sum_query(int l, int r) {
         if (l >= r) return 0;
-        return pref_sum(r) - pref_sum(l);
+        return prefix_sum(r) - prefix_sum(l);
+    }
+
+    int lower_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] < k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    int upper_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] <= k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 0);
     }
 
     FenwickTree(int n) : BIT(n, 0) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] += BIT[i];
+        }
+    }
 };
 
 int main() {
@@ -32,12 +62,15 @@ int main() {
 
     int size = ceil(sqrt(n)), blocks = (n + size - 1) / size;
     vector<int> a(n);
-    vector<FenwickTree<int>> bit(501, blocks + 1);
+    vector<vector<int>> counts(501, vector<int>(blocks));
     for (int i = 0; i < n; i++) {
         cin >> a[i];
 
-        bit[a[i]].update(i / size + 1, 1);
+        counts[a[i]][i / size]++;
     }
+
+    vector<FenwickTree<int>> fws;
+    for (auto &c : counts) fws.emplace_back(c);
 
     while (m--) {
         int type;
@@ -49,22 +82,21 @@ int main() {
             p--;
 
             if (a[p] == x) continue;
-            bit[a[p]].update(p / size + 1, -1);
-            bit[x].update(p / size + 1, 1);
+            fws[a[p]].update(p / size, -1);
+            fws[x].update(p / size, 1);
             a[p] = x;
         } else {
             int l, r, x;
             cin >> l >> r >> x;
             l--;
-            r--;
 
             array<int, 501> count{};
-            int bl = l / size, br = r / size;
-            for (int i = l; i <= min(r, (bl + 1) * size - 1); i++) count[a[i]]++;
+            int bl = l / size, br = (r - 1) / size;
+            for (int i = l; i < min(r, (bl + 1) * size); i++) count[a[i]]++;
             if (bl < br)
-                for (int i = br * size; i <= r; i++) count[a[i]]++;
+                for (int i = br * size; i < r; i++) count[a[i]]++;
 
-            for (int v = 1; v <= 500 && v <= x; v++) x += count[v] + bit[v].range_sum_query(bl + 1, br);
+            for (int v = 1; v <= min(500, x); v++) x += count[v] + fws[v].range_sum_query(bl + 1, br);
             cout << x << "\n";
         }
     }

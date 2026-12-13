@@ -6,31 +6,51 @@ struct FenwickTree {
     vector<T> BIT;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] += v;
     }
 
-    T pref_sum(int i) {
+    T prefix_sum(int i) {
         T sum = 0;
-        for (; i; i &= i - 1) sum += BIT[i];
+        for (; i; i &= i - 1) sum += BIT[i - 1];
         return sum;
     }
 
     T range_sum_query(int l, int r) {
         if (l >= r) return 0;
-        return pref_sum(r) - pref_sum(l);
+        return prefix_sum(r) - prefix_sum(l);
     }
 
     int lower_bound(T k) {
         int i = 0;
-        for (int m = bit_floor(BIT.size() - 1); m; m >>= 1)
-            if (i + m < BIT.size() && BIT[i + m] < k) {
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] < k) {
                 i += m;
-                k -= BIT[i];
+                k -= BIT[i - 1];
             }
-        return i + 1;
+        return i;
+    }
+
+    int upper_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] <= k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 0);
     }
 
     FenwickTree(int n) : BIT(n, 0) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] += BIT[i];
+        }
+    }
 };
 
 int main() {
@@ -52,12 +72,12 @@ int main() {
     temp.erase(unique(temp.begin(), temp.end()), temp.end());
 
     vector<int> rank(n);
-    for (int i = 0; i < n; i++) rank[i] = lower_bound(temp.begin(), temp.end(), titles[i]) - temp.begin() + 1;
+    for (int i = 0; i < n; i++) rank[i] = lower_bound(temp.begin(), temp.end(), titles[i]) - temp.begin();
 
     vector<int> r(n);
-    FenwickTree<int> fw1(n + 1);
+    FenwickTree<int> fw1(temp.size());
     for (int i = n - 1; ~i; i--) {
-        r[i] = rank[i] - fw1.pref_sum(rank[i]);
+        r[i] = rank[i] + 1 - fw1.prefix_sum(rank[i] + 1);
         fw1.update(rank[i], 1);
     }
 
@@ -72,27 +92,27 @@ int main() {
     }
 
     vector<long long> answers(Q, -1);
-    vector<vector<pair<long long, int>>> fatigues(n + 1);
+    vector<vector<pair<long long, int>>> fatigues(n);
     for (int q = 0; q < Q; q++) {
         long long f;
         cin >> f;
 
         if (f <= pref[n]) {
-            int i = lower_bound(pref.begin() + 1, pref.end(), f) - pref.begin();
-            fatigues[i].emplace_back(f - pref[i - 1], q);
+            int i = lower_bound(pref.begin() + 1, pref.end(), f) - (pref.begin() + 1);
+            fatigues[i].emplace_back(f - pref[i], q);
         }
     }
 
     vector<vector<int>> indices(n + 1);
-    for (int i = 1; i <= n; i++) indices[r[i - 1]].emplace_back(i);
+    for (int i = 0; i < n; i++) indices[r[i]].emplace_back(i);
 
     auto total = 0LL;
-    FenwickTree<int> pos(n + 1);
-    for (auto i : indices[0]) pos.update(i, 1);
-    for (int i = 1; i <= n; i++) {
-        for (auto j : indices[i]) pos.update(j, 1);
-        for (auto [f, q] : fatigues[i]) answers[q] = total + pos.lower_bound(pos.pref_sum(i) + f) - i;
-        total += n - i;
+    FenwickTree<int> fw2(n);
+    for (auto i : indices[0]) fw2.update(i, 1);
+    for (int i = 0; i < n; i++) {
+        for (auto j : indices[i + 1]) fw2.update(j, 1);
+        for (auto [f, q] : fatigues[i]) answers[q] = total + fw2.lower_bound(fw2.prefix_sum(i + 1) + f) - i;
+        total += n - i - 1;
     }
 
     for (auto a : answers)

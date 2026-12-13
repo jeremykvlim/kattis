@@ -6,21 +6,51 @@ struct FenwickTree {
     vector<T> BIT;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] += v;
     }
 
-    T pref_sum(int i) {
+    T prefix_sum(int i) {
         T sum = 0;
-        for (; i; i &= i - 1) sum += BIT[i];
+        for (; i; i &= i - 1) sum += BIT[i - 1];
         return sum;
     }
 
     T range_sum_query(int l, int r) {
         if (l >= r) return 0;
-        return pref_sum(r) - pref_sum(l);
+        return prefix_sum(r) - prefix_sum(l);
+    }
+
+    int lower_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] < k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    int upper_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] <= k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 0);
     }
 
     FenwickTree(int n) : BIT(n, 0) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] += BIT[i];
+        }
+    }
 };
 
 int main() {
@@ -30,43 +60,37 @@ int main() {
     int n;
     cin >> n;
 
-    vector<int> g(n + 1), h(n + 1);
-    for (int i = 1; i <= n; i++) cin >> g[i];
-    for (int i = 1; i <= n; i++) cin >> h[i];
+    vector<int> g(n), h(n);
+    for (int &gi : g) cin >> gi;
+    for (int &hi : h) cin >> hi;
 
-    FenwickTree<int> fw_g(n + 1), fw_h(n + 1);
-    for (int i = 1; i <= n; i++) {
-        fw_g.update(i, 1);
-        fw_h.update(i, 1);
-    }
+    vector<int> ones(n, 1);
+    FenwickTree<int> fw_g(ones), fw_h(ones);
 
-    vector<int> ranks_g(n + 1), ranks_h(n + 1);
+    vector<int> ranks_g(n), ranks_h(n);
     iota(ranks_g.begin(), ranks_g.end(), 0);
     iota(ranks_h.begin(), ranks_h.end(), 0);
-    stable_sort(ranks_g.begin() + 1, ranks_g.end(), [&](int i, int j) { return g[i] < g[j]; });
-    stable_sort(ranks_h.begin() + 1, ranks_h.end(), [&](int i, int j) { return h[i] < h[j]; });
+    stable_sort(ranks_g.begin(), ranks_g.end(), [&](int i, int j) { return g[i] < g[j]; });
+    stable_sort(ranks_h.begin(), ranks_h.end(), [&](int i, int j) { return h[i] < h[j]; });
 
-    vector<int> indices(n + 1);
-    for (int i = 1; i <= n; i++) indices[ranks_g[i]] = i;
+    vector<int> indices(n);
+    for (int i = 0; i < n; i++) indices[ranks_g[i]] = i;
 
     auto s = 0LL;
-    for (int i = 1; i <= n; i++) {
-        s += abs(fw_g.pref_sum(ranks_g[i]) - fw_h.pref_sum(ranks_h[i]));
+    for (int i = 0; i < n; i++) {
+        s += abs(fw_g.prefix_sum(ranks_g[i]) - fw_h.prefix_sum(ranks_h[i]));
         fw_g.update(ranks_g[i], -1);
         fw_h.update(ranks_h[i], -1);
     }
     cout << s << "\n";
-
     s = min(s, (long long) 2e5);
 
-    list<int> positions(n + 1);
-    iota(positions.begin(), positions.end(), 0);
+    list<int> pos(n);
+    iota(pos.begin(), pos.end(), 0);
+    vector<list<int>::iterator> its(n);
+    for (auto it = pos.begin(); it != pos.end(); it++) its[*it] = it;
 
-    vector<list<int>::iterator> its(n + 1);
-    its[n] = prev(positions.end());
-    for (int i = n - 1; i; i--) its[i] = prev(its[i + 1]);
-
-    for (int k = 1; k <= n; k++) {
+    for (int k = 0; k < n; k++) {
         int gi = ranks_g[k], hi = ranks_h[k];
 
         auto exchange = [&](auto l) {
@@ -75,7 +99,7 @@ int main() {
                 while (g[*l] == g[*r]) r++;
                 while (l != r) {
                     int i = *prev(r), j = *r;
-                    cout << i << " " << j << "\n";
+                    cout << i + 1 << " " << j + 1 << "\n";
 
                     swap(g[i], g[j]);
                     swap(indices[i], indices[j]);
@@ -89,7 +113,7 @@ int main() {
 
         if (gi < hi) exchange(its[gi]);
         else exchange(make_reverse_iterator(next(its[gi])));
-        
-        positions.erase(its[hi]);
+
+        pos.erase(its[hi]);
     }
 }

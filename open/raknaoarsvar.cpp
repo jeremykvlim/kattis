@@ -6,21 +6,51 @@ struct FenwickTree {
     vector<T> BIT;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] += v;
     }
 
-    T pref_sum(int i) {
+    T prefix_sum(int i) {
         T sum = 0;
-        for (; i; i &= i - 1) sum += BIT[i];
+        for (; i; i &= i - 1) sum += BIT[i - 1];
         return sum;
     }
 
     T range_sum_query(int l, int r) {
         if (l >= r) return 0;
-        return pref_sum(r) - pref_sum(l);
+        return prefix_sum(r) - prefix_sum(l);
+    }
+
+    int lower_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] < k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    int upper_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] <= k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 0);
     }
 
     FenwickTree(int n) : BIT(n, 0) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] += BIT[i];
+        }
+    }
 };
 
 struct PURQSegmentTree {
@@ -130,18 +160,21 @@ int main() {
     for (auto [t, i, s] : queries)
         if (t == '=' && ~indices_big[countries[i]]) big[indices_big[countries[i]]].emplace_back(s);
 
-    vector<FenwickTree<int>> fws;
+    vector<vector<int>> freqs;
     for (auto &s : big) {
         sort(s.begin(), s.end());
         s.erase(unique(s.begin(), s.end()), s.end());
-        fws.emplace_back(s.size() + 1);
+        freqs.emplace_back(s.size(), 0);
     }
 
     for (int i = 0; i < T; i++)
         if (~indices_big[countries[i]]) {
-            int j = indices_big[countries[i]];
-            fws[j].update(lower_bound(big[j].begin(), big[j].end(), sizes[i]) - big[j].begin() + 1, 1);
+            int j = indices_big[countries[i]], k = lower_bound(big[j].begin(), big[j].end(), sizes[i]) - big[j].begin();
+            freqs[j][k]++;
         }
+
+    vector<FenwickTree<int>> fws;
+    for (auto &f : freqs) fws.emplace_back(f);
 
     vector<vector<int>> countries_small(1e3 + 1), indices_small(n);
     for (int c = 0; c < n; c++)
@@ -168,8 +201,8 @@ int main() {
             int c = countries[i];
             if (~indices_big[c]) {
                 int j = indices_big[c];
-                fws[j].update(lower_bound(big[j].begin(), big[j].end(), sizes[i]) - big[j].begin() + 1, -1);
-                fws[j].update(lower_bound(big[j].begin(), big[j].end(), s) - big[j].begin() + 1, 1);
+                fws[j].update(lower_bound(big[j].begin(), big[j].end(), sizes[i]) - big[j].begin(), -1);
+                fws[j].update(lower_bound(big[j].begin(), big[j].end(), s) - big[j].begin(), 1);
             } else {
                 int prev = lower_bound(small[c].begin(), small[c].end(), sizes[i]) - small[c].begin();
                 small[c].erase(small[c].begin() + prev);

@@ -472,92 +472,168 @@ struct MontgomeryModInt {
 constexpr int MOD = 1e9 + 7;
 using modint = MontgomeryModInt<MOD>;
 
-struct PURQSegmentTree {
-    struct Monoid {
-        array<modint, 2> total, pref, suff;
-        array<bool, 2> mul;
-        bool op, active;
+struct HierarchicalBitset {
+    int n, c;
+    vector<vector<unsigned long long>> bits;
 
-        Monoid() : total{0, 0}, pref{0, 0}, suff{0, 0}, mul{true, true}, op(false), active(0) {}
-
-        auto & operator=(const pair<int, bool> &p) {
-            int d = p.first;
-            op = p.second;
-            active = true;
-            total = pref = suff = {d, d};
-            mul = {true, true};
-            return *this;
-        }
-
-        auto & operator+=(const int &v) {
-            if (active)
-                for (int i = 0; i < 2; i++) {
-                    total[i] += v;
-                    pref[i] += v;
-                    suff[i] += v;
-                }
-            return *this;
-        }
-
-        auto & operator+=(const Monoid &monoid) {
-            if (!active) return *this = monoid;
-            if (!monoid.active) return *this;
-
-            active |= monoid.active;
-            for (int i = 0; i < 2; i++)
-                if (!(op ^ i)) {
-                    total[i] += monoid.total[i];
-                    suff[i] = monoid.suff[i];
-                    mul[i] = false;
-                } else {
-                    total[i] += monoid.total[i] - suff[i] - monoid.pref[i] + suff[i] * monoid.pref[i];
-                    if (mul[i]) pref[i] *= monoid.pref[i];
-                    if (monoid.mul[i]) suff[i] *= monoid.suff[i];
-                    else suff[i] = monoid.suff[i];
-                    mul[i] = mul[i] && monoid.mul[i];
-                }
-            op = monoid.op;
-            return *this;
-        }
-
-        friend auto operator+(Monoid ml, const Monoid &mr) {
-            ml += mr;
-            return ml;
-        }
-    };
-
-    int n;
-    vector<Monoid> ST;
-
-    void pull(int i) {
-        ST[i] = ST[i << 1] + ST[i << 1 | 1];
+    HierarchicalBitset(int n, bool full = false) : n(n), c(0) {
+        int m = n;
+        do {
+            m = (m >> 6) + !!(m & 63);
+            bits.emplace_back(m, 0);
+        } while (m > 1);
+        if (full) set();
     }
 
-    void build() {
-        for (int i = n - 1; i; i--) pull(i);
+    bool test(int i) const {
+        return (bits[0][i >> 6] >> (i & 63)) & 1;
     }
 
-    void point_update(int i, const pair<int, bool> &v) {
-        for (ST[i += n] = v; i > 1; i >>= 1) pull(i >> 1);
+    bool operator[](int i) const {
+        return test(i);
     }
 
-    Monoid range_query(int l, int r) {
-        Monoid ml, mr;
-        for (l += n, r += n; l < r; l >>= 1, r >>= 1) {
-            if (l & 1) ml = ml + ST[l++];
-            if (r & 1) mr = ST[--r] + mr;
+    bool insert(int i) {
+        if (test(i)) return false;
+        c++;
+        for (auto &b : bits) {
+            auto &w = b[i >> 6];
+            auto temp = w;
+            w |= 1ULL << (i & 63);
+            if (temp) break;
+            i >>= 6;
         }
-
-        return ml + mr;
+        return true;
     }
 
-    auto & operator[](int i) {
-        return ST[i];
+    bool erase(int i) {
+        if (!test(i)) return false;
+        c--;
+        for (auto &b : bits) {
+            auto &w = b[i >> 6];
+            w &= ~(1ULL << (i & 63));
+            if (w) break;
+            i >>= 6;
+        }
+        return true;
     }
 
-    PURQSegmentTree(int n, const vector<pair<int, bool>> &a) : n(n), ST(2 * n) {
-        for (int i = 0; i < a.size(); i++) ST[i + n] = a[i];
-        build();
+    void set(int i, bool v = true) {
+        if (v) insert(i);
+        else erase(i);
+    }
+
+    void flip(int i) {
+        set(i, !test(i));
+    }
+
+    int ceil(int i) const {
+        for (int h = 0; h < bits.size() && (i >> 6) < bits[h].size(); h++) {
+            auto w = bits[h][i >> 6] & (~0ULL << (i & 63));
+            if (!w) {
+                i = (i >> 6) + 1;
+                continue;
+            }
+
+            i = (i & ~63) + countr_zero(w);
+            for (int j = h - 1; ~j; j--) i = (i << 6) + countr_zero(bits[j][i]);
+            return i;
+        }
+        return n;
+    }
+
+    int floor(int i) const {
+        for (int h = 0; h < bits.size() && i >= 0; h++) {
+            auto w = bits[h][i >> 6] & (~0ULL >> (63 - (i & 63)));
+            if (!w) {
+                i = (i >> 6) - 1;
+                continue;
+            }
+
+            i = (i & ~63) + 63 - countl_zero(w);
+            for (int j = h - 1; ~j; j--) i = (i << 6) + 63 - countl_zero(bits[j][i]);
+            return i;
+        }
+        return -1;
+    }
+
+    int find_next(int i) const {
+        return i >= n - 1 ? n : ceil(i + 1);
+    }
+
+    int find_prev(int i) const {
+        return floor(i - 1);
+    }
+
+    int find_first() const {
+        return ceil(0);
+    }
+
+    int find_last() const {
+        return floor(n - 1);
+    }
+
+    int count() const {
+        return c;
+    }
+
+    bool none() const {
+        return !c;
+    }
+
+    bool any() const {
+        return !!c;
+    }
+
+    bool any(int l, int r) const {
+        return ceil(l) < r;
+    }
+
+    void clear() {
+        for (auto &b : bits) fill(b.begin(), b.end(), 0ULL);
+        c = 0;
+    }
+
+    void set() {
+        int m = n;
+        for (auto &b : bits) {
+            fill(b.begin(), b.end(), ~0ULL);
+            if (m & 63) b.back() = (1ULL << (m & 63)) - 1;
+            m = b.size();
+        }
+        c = n;
+    }
+};
+
+template <typename T>
+struct FenwickTree {
+    vector<T> BIT;
+
+    void update(int i, T v) {
+        for (; i < BIT.size(); i |= i + 1) BIT[i] *= v;
+    }
+
+    T prefix_product(int i) {
+        T product = 1;
+        for (; i; i &= i - 1) product *= BIT[i - 1];
+        return product;
+    }
+
+    T range_product_query(int l, int r) {
+        if (l >= r) return 1;
+        return prefix_product(r) / prefix_product(l);
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 1);
+    }
+
+    FenwickTree(int n) : BIT(n, 1) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] *= BIT[i];
+        }
     }
 };
 
@@ -569,22 +645,38 @@ int main() {
     string s;
     cin >> n >> m >> s;
 
-    vector<int> d(n);
-    vector<bool> op(n, 0);
+    vector<modint> digits(n);
+    vector<bool> op(n - 1, 0);
     for (int i = 0; i < 2 * n - 1; i++)
-        if (!(i & 1)) d[i / 2] = s[i] - '0';
+        if (!(i & 1)) digits[i / 2] = s[i] - '0';
         else op[i / 2] = s[i] == '*';
 
-    PURQSegmentTree st(bit_ceil((unsigned) n), [&]{
-                                                    vector<pair<int, bool>> a(n);
-                                                    for (int i = 0; i < n; i++) a[i] = {d[i], op[i]};
-                                                    return a;
-                                                }()
-    );
+    vector<modint> digits_inv(10);
+    for (int d = 1; d <= 9; d++) digits_inv[d] = modint::inv(d);
+
+    vector<HierarchicalBitset> active(2, HierarchicalBitset(n + 1));
+    vector<vector<modint>> products(2, vector<modint>(n));
+    array<modint, 2> total{0, 0};
+    for (int k = 0; k < 2; k++) {
+        active[k].insert(0);
+        active[k].insert(n);
+        modint p = 1;
+        for (int i = 0, l = 0; i < n; i++) {
+            p *= digits[i];
+            if (i == n - 1 || !(op[i] ^ k)) {
+                products[k][l] = p;
+                total[k] += p;
+                active[k].insert(i + 1);
+                l = i + 1;
+                p = 1;
+            }
+        }
+    }
 
     bool a = false;
-    auto v = st[1].total[a];
-    cout << v << "\n";
+    cout << total[a] << "\n";
+
+    FenwickTree<modint> ft(digits);
     while (m--) {
         char t;
         cin >> t;
@@ -595,23 +687,41 @@ int main() {
             i--;
             j--;
 
-            if (i == j) {
-                cout << v << "\n";
-                continue;
+            if (digits[i] != digits[j]) {
+                modint d1 = digits_inv[digits[i]()] * digits[j], d2 = digits_inv[digits[j]()] * digits[i];
+                for (int k = 0; k < 2; k++) {
+                    int l = active[k].floor(i), r = active[k].floor(j);
+                    if (l == r) continue;
+                    total[k] -= products[k][l] + products[k][r];
+                    products[k][l] *= d1;
+                    products[k][r] *= d2;
+                    total[k] += products[k][l] + products[k][r];
+                }
+                ft.update(i, d1);
+                ft.update(j, d2);
+                swap(digits[i], digits[j]);
             }
-
-            swap(d[i], d[j]);
-            st.point_update(i, {d[i], op[i]});
-            st.point_update(j, {d[j], op[j]});
         } else if (t == 'f') {
             int i;
             cin >> i;
-            i--;
 
-            op[i] = !op[i];
-            st.point_update(i, {d[i], op[i]});
+            for (int k = 0; k < 2; k++) {
+                int l = active[k].find_prev(i);
+                if (active[k].erase(i)) {
+                    total[k] -= products[k][l] + products[k][i];
+                    products[k][l] *= products[k][i];
+                    total[k] += products[k][l];
+                } else {
+                    int r = active[k].ceil(i);
+                    total[k] -= products[k][l];
+                    products[k][l] = ft.range_product_query(l, i);
+                    products[k][i] = ft.range_product_query(i, r);
+                    total[k] += products[k][l] + products[k][i];
+                    active[k].insert(i);
+                }
+            }
         } else a = !a;
 
-        cout << (v = st[1].total[a]) << "\n";
+        cout << total[a] << "\n";
     }
 }

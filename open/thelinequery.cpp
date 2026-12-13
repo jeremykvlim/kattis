@@ -6,21 +6,51 @@ struct FenwickTree {
     vector<T> BIT;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] += v;
     }
 
-    T pref_sum(int i) {
+    T prefix_sum(int i) {
         T sum = 0;
-        for (; i; i &= i - 1) sum += BIT[i];
+        for (; i; i &= i - 1) sum += BIT[i - 1];
         return sum;
     }
 
     T range_sum_query(int l, int r) {
         if (l >= r) return 0;
-        return pref_sum(r) - pref_sum(l);
+        return prefix_sum(r) - prefix_sum(l);
+    }
+
+    int lower_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] < k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    int upper_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] <= k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 0);
     }
 
     FenwickTree(int n) : BIT(n, 0) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] += BIT[i];
+        }
+    }
 };
 
 int main() {
@@ -60,19 +90,19 @@ int main() {
     iota(order.begin(), order.end(), 0);
 
     int sr = rs.size();
-    FenwickTree<int> count_r(sr + 1);
-    FenwickTree<long long> sum_r(sr + 1);
+    FenwickTree<int> count_r(sr);
+    FenwickTree<long long> sum_r(sr);
     sort(order.begin(), order.end(), [&](int i, int j) { return queries[i].first < queries[j].first; });
 
     auto update_r = [&](int r) {
-        int p = lower_bound(rs.begin(), rs.end(), r) - rs.begin() + 1;
+        int p = lower_bound(rs.begin(), rs.end(), r) - rs.begin();
         count_r.update(p, 1);
         sum_r.update(p, r);
     };
 
     auto query_r = [&](int r) -> pair<int, long long> {
         int p = upper_bound(rs.begin(), rs.end(), r) - rs.begin();
-        return {count_r.pref_sum(p), sum_r.pref_sum(p)};
+        return {count_r.prefix_sum(p), sum_r.prefix_sum(p)};
     };
 
     vector<long long> saved(q, 0);
@@ -88,19 +118,19 @@ int main() {
     }
 
     int sl = ls.size();
-    FenwickTree<int> count_l(sl + 1);
-    FenwickTree<long long> sum_l(sl + 1);
+    FenwickTree<int> count_l(sl);
+    FenwickTree<long long> sum_l(sl);
     sort(order.begin(), order.end(), [&](int i, int j) { return queries[i].second > queries[j].second; });
 
     auto update_l = [&](int l) {
-        int p = lower_bound(ls.begin(), ls.end(), l) - ls.begin() + 1;
+        int p = lower_bound(ls.begin(), ls.end(), l) - ls.begin();
         count_l.update(p, 1);
         sum_l.update(p, l);
     };
 
     auto query_l = [&](int l) -> pair<int, long long> {
         int p = upper_bound(ls.begin(), ls.end(), l) - ls.begin();
-        return {count_l.pref_sum(p), sum_l.pref_sum(p)};
+        return {count_l.prefix_sum(p), sum_l.prefix_sum(p)};
     };
 
     vector<int> people(k);
@@ -127,7 +157,7 @@ int main() {
     vector<array<int, 6>> sweep;
     for (auto [l, r] : pairs) {
         int d = r - l;
-        sweep.push_back({-l, r, (int) (lower_bound(diffs.begin(), diffs.end(), -d) - diffs.begin()) + 1, 0, -1, d});
+        sweep.push_back({-l, r, (int) (lower_bound(diffs.begin(), diffs.end(), -d) - diffs.begin()), 0, -1, d});
     }
 
     for (int i = 0; i < q; i++) {
@@ -137,8 +167,8 @@ int main() {
     }
     sort(sweep.begin(), sweep.end(), [&](const auto &a1, const auto &a2) { return a1[0] != a2[0] ? a1[0] < a2[0] : a1[3] < a2[3]; });
 
-    FenwickTree<int> count_d(diffs.size() + 1);
-    FenwickTree<long long> sum_d(diffs.size() + 1);
+    FenwickTree<int> count_d(diffs.size());
+    FenwickTree<long long> sum_d(diffs.size());
     auto dnc = [&](auto &&self, int l, int r) -> void {
         if (l + 1 == r) return;
 
@@ -153,7 +183,7 @@ int main() {
                     count_d.update(sweep[j][2], 1);
                     sum_d.update(sweep[j][2], sweep[j][5]);
                 }
-            if (sweep[i][3]) saved[sweep[i][4]] += 2 * sum_d.pref_sum(sweep[i][2]) - (long long) sweep[i][5] * count_d.pref_sum(sweep[i][2]);
+            if (sweep[i][3]) saved[sweep[i][4]] += 2 * sum_d.prefix_sum(sweep[i][2]) - (long long) sweep[i][5] * count_d.prefix_sum(sweep[i][2]);
         }
 
         for (int i = l; i < j; i++)

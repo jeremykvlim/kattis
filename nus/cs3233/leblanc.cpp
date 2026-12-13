@@ -129,21 +129,51 @@ struct FenwickTree {
     vector<T> BIT;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] += v;
     }
 
-    T pref_sum(int i) {
+    T prefix_sum(int i) {
         T sum = 0;
-        for (; i; i &= i - 1) sum += BIT[i];
+        for (; i; i &= i - 1) sum += BIT[i - 1];
         return sum;
     }
 
     T range_sum_query(int l, int r) {
         if (l >= r) return 0;
-        return pref_sum(r) - pref_sum(l);
+        return prefix_sum(r) - prefix_sum(l);
+    }
+
+    int lower_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] < k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    int upper_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] <= k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 0);
     }
 
     FenwickTree(int n) : BIT(n, 0) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] += BIT[i];
+        }
+    }
 };
 
 int main() {
@@ -154,10 +184,10 @@ int main() {
     long long p;
     cin >> n >> q >> p;
 
-    vector<long long> a(n + 1);
-    for (int i = 1; i <= n; i++) cin >> a[i];
+    vector<long long> a(n);
+    for (auto &ai : a) cin >> ai;
 
-    FenwickTree<long long> fw(n + 2);
+    FenwickTree<long long> fw(n);
     RURQSegmentTree st(bit_ceil((unsigned) n));
     while (q--) {
         int op;
@@ -166,21 +196,24 @@ int main() {
         if (op == 1) {
             int l, r, x;
             cin >> l >> r >> x;
+            l--;
 
             fw.update(l, x);
-            fw.update(r + 1, -x);
-            st.range_update(l - 1, r, x);
+            fw.update(r, -x);
+            st.range_update(l, r, x);
         } else if (op == 2) {
             int l, r;
             cin >> l >> r;
+            l--;
 
-            st.range_update(l - 1, r);
+            st.range_update(l, r);
         } else {
             int i;
             cin >> i;
+            i--;
 
-            auto level = fw.pref_sum(i) + a[i];
-            auto [value, reduce, _] = st.range_query(i - 1, i);
+            auto level = fw.prefix_sum(i + 1) + a[i];
+            auto [value, reduce, _] = st.range_query(i, i + 1);
             if (reduce) level = (level - value) % p + value;
             cout << level << "\n";
         }

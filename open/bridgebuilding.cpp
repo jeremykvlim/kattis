@@ -6,21 +6,51 @@ struct FenwickTree {
     vector<T> BIT;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] += v;
     }
 
-    T pref_sum(int i) {
+    T prefix_sum(int i) {
         T sum = 0;
-        for (; i; i &= i - 1) sum += BIT[i];
+        for (; i; i &= i - 1) sum += BIT[i - 1];
         return sum;
     }
 
     T range_sum_query(int l, int r) {
         if (l >= r) return 0;
-        return pref_sum(r) - pref_sum(l);
+        return prefix_sum(r) - prefix_sum(l);
+    }
+
+    int lower_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] < k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    int upper_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] <= k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 0);
     }
 
     FenwickTree(int n) : BIT(n, 0) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] += BIT[i];
+        }
+    }
 };
 
 int main() {
@@ -30,17 +60,19 @@ int main() {
     int n, m;
     cin >> n >> m;
 
-    vector<int> h(n + 1);
-    for (int i = 1; i <= n; i++) cin >> h[i];
+    vector<int> h(n);
+    for (int &hi : h) cin >> hi;
 
-    vector<long long> pref(n + 1, 0);
-    for (int i = 1; i < n; i++) pref[i + 1] = pref[i] + abs(h[i] - h[i + 1]) + 1;
+    vector<long long> pref(n, 0);
+    for (int i = 1; i < n; i++) pref[i] = pref[i - 1] + abs(h[i - 1] - h[i]) + 1;
 
     auto base = 0LL;
     vector<pair<int, int>> pairs(m);
-    vector<vector<int>> as(n + 1), bs(n + 1);
+    vector<vector<int>> as(n), bs(n);
     for (auto &[a, b] : pairs) {
         cin >> a >> b;
+        a--;
+        b--;
 
         if (a > b) swap(a, b);
         as[b].emplace_back(a);
@@ -49,9 +81,9 @@ int main() {
     }
 
     vector<int> left, right;
-    vector<vector<int>> indices_l(n + 1), indices_r(n + 1);
+    vector<vector<int>> indices_l(n), indices_r(n);
     stack<int> mono;
-    for (int i = 1; i <= n; i++) {
+    for (int i = 0; i < n; i++) {
         while (!mono.empty() && h[mono.top()] < h[i]) mono.pop();
         if (!mono.empty() && h[mono.top()] == h[i]) {
             int l = mono.top(), r = i;
@@ -65,9 +97,9 @@ int main() {
 
     int k = left.size();
     vector<long long> total(k);
-    FenwickTree<int> count1(n + 1), count2(n + 1);
-    FenwickTree<long long> sum1(n + 1), sum2(n + 1);
-    for (int i = 1; i <= n; i++) {
+    FenwickTree<int> count1(n), count2(n);
+    FenwickTree<long long> sum1(n), sum2(n);
+    for (int i = 0; i < n; i++) {
         for (int b : bs[i]) {
             count1.update(b, 1);
             sum1.update(b, pref[b]);
@@ -77,13 +109,13 @@ int main() {
             int j = right[id];
 
             auto target = pref[j] + pref[i] + j - i;
-            int l = max(i + 1, (int) (upper_bound(pref.begin(), pref.end(), target / 2) - pref.begin())), r = j - 1;
-            if (l <= r) total[id] += 2 * sum1.range_sum_query(l - 1, r) - target * count1.range_sum_query(l - 1, r);
+            int l = max(i + 1, (int) (upper_bound(pref.begin(), pref.end(), target / 2) - pref.begin())), r = j;
+            if (l < r) total[id] += 2 * sum1.range_sum_query(l, r) - target * count1.range_sum_query(l, r);
         }
     }
 
     auto most = 0LL;
-    for (int j = n; j; j--) {
+    for (int j = n - 1; ~j; j--) {
         for (int a : as[j]) {
             count2.update(a, 1);
             sum2.update(a, pref[a]);
@@ -93,9 +125,9 @@ int main() {
             int i = left[id];
 
             auto target = pref[j] + pref[i] - j + i;
-            int l = i + 1, r = min(j - 1, (int) (lower_bound(pref.begin(), pref.end(), (target + 1) / 2) - pref.begin() - 1));
-            if (l <= r) total[id] -= 2 * sum2.range_sum_query(l - 1, r) - target * count2.range_sum_query(l - 1, r);
-            most = max(most, total[id] += count2.pref_sum(i) * (pref[j] - pref[i] - j + i));
+            int l = i + 1, r = min(j, (int) (lower_bound(pref.begin(), pref.end(), (target + 1) / 2) - pref.begin()));
+            if (l < r) total[id] -= 2 * sum2.range_sum_query(l, r) - target * count2.range_sum_query(l, r);
+            most = max(most, total[id] += count2.prefix_sum(i + 1) * (pref[j] - pref[i] - j + i));
         }
     }
 
@@ -107,14 +139,14 @@ int main() {
         target[id] = pref[j] - pref[i] + j - i;
 
         if (i + 1 < j) {
-            sweep.push_back({target[id], n, j - 1, 1, id, 1});
-            sweep.push_back({target[id], i, j - 1, 1, id, -1});
+            sweep.push_back({target[id], n, j, 1, id, 1});
+            sweep.push_back({target[id], i, j, 1, id, -1});
         }
     }
     sort(sweep.begin(), sweep.end(), [&](const auto &a1, const auto &a2) { return a1[0] != a2[0] ? a1[0] > a2[0] : a1[3] > a2[3]; });
 
-    FenwickTree<int> count(n + 1);
-    FenwickTree<long long> sum(n + 1);
+    FenwickTree<int> count(n);
+    FenwickTree<long long> sum(n);
     auto dnc = [&](auto &&self, int l, int r) -> void {
         if (l + 1 >= r) return;
 
@@ -130,7 +162,7 @@ int main() {
                     sum.update(sweep[j][2], sweep[j][0]);
                 }
 
-            if (sweep[i][3]) total[sweep[i][4]] += sweep[i][5] * (sum.pref_sum(sweep[i][2]) - target[sweep[i][4]] * count.pref_sum(sweep[i][2]));
+            if (sweep[i][3]) total[sweep[i][4]] += sweep[i][5] * (sum.prefix_sum(sweep[i][2]) - target[sweep[i][4]] * count.prefix_sum(sweep[i][2]));
         }
 
         for (int i = l; i < j; i++)

@@ -477,21 +477,31 @@ struct FenwickTree {
     vector<T> BIT;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] *= v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] *= v;
     }
 
-    T pref_product(int i) {
+    T prefix_product(int i) {
         T product = 1;
-        for (; i; i &= i - 1) product *= BIT[i];
+        for (; i; i &= i - 1) product *= BIT[i - 1];
         return product;
     }
 
     T range_product_query(int l, int r) {
         if (l >= r) return 1;
-        return pref_product(r) / pref_product(l);
+        return prefix_product(r) / prefix_product(l);
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 1);
     }
 
     FenwickTree(int n) : BIT(n, 1) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] *= BIT[i];
+        }
+    }
 };
 
 int main() {
@@ -501,20 +511,20 @@ int main() {
     int n, Q;
     cin >> n >> Q;
 
-    vector<int> s(n + 1);
-    for (int i = 1; i <= n; i++) cin >> s[i];
+    vector<int> s(n);
+    for (int &si : s) cin >> si;
 
-    vector<vector<pair<int, int>>> queries(n + 1);
+    vector<vector<pair<int, int>>> queries(n);
     for (int q = 0; q < Q; q++) {
         int a, b;
         cin >> a >> b;
 
-        queries[b].emplace_back(a, q);
+        queries[b - 1].emplace_back(a - 1, q);
     }
 
-    vector<vector<int>> pfs(n + 1);
+    vector<vector<int>> pfs(n);
     vector<int> primes;
-    for (int i = 1; i <= n; i++) {
+    for (int i = 0; i < n; i++) {
         pfs[i] = factorize(s[i]);
         sort(pfs[i].begin(), pfs[i].end());
 
@@ -530,19 +540,19 @@ int main() {
 
     vector<modint> powers(Q);
     vector<vector<int>> prev(m);
-    FenwickTree<modint> fw(n + 1);
-    for (int r = 1; r <= n; r++) {
+    FenwickTree<modint> fw(n);
+    for (int r = 0; r < n; r++) {
         for (int i = 0, j = 1; i < pfs[r].size(); i = j++) {
             for (; j < pfs[r].size() && pfs[r][i] == pfs[r][j]; j++);
             for (int k = 0, p = lower_bound(primes.begin(), primes.end(), pfs[r][i]) - primes.begin(); k < j - i; k++) {
-                if (k == prev[p].size()) prev[p].emplace_back(0);
+                if (k == prev[p].size()) prev[p].emplace_back(-1);
                 fw.update(prev[p][k] + 1, pfs[r][i]);
-                if (r < n) fw.update(r + 1, inv[p]);
+                fw.update(r + 1, inv[p]);
                 prev[p][k] = r;
             }
         }
 
-        for (auto [l, q] : queries[r]) powers[q] = fw.pref_product(l);
+        for (auto [l, q] : queries[r]) powers[q] = fw.prefix_product(l + 1);
     }
     for (auto p : powers) cout << p << "\n";
 }

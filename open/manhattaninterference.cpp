@@ -6,21 +6,51 @@ struct FenwickTree {
     vector<T> BIT;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] += v;
     }
 
-    T pref_sum(int i) {
+    T prefix_sum(int i) {
         T sum = 0;
-        for (; i; i &= i - 1) sum += BIT[i];
+        for (; i; i &= i - 1) sum += BIT[i - 1];
         return sum;
     }
 
     T range_sum_query(int l, int r) {
         if (l >= r) return 0;
-        return pref_sum(r) - pref_sum(l);
+        return prefix_sum(r) - prefix_sum(l);
+    }
+
+    int lower_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] < k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    int upper_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] <= k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 0);
     }
 
     FenwickTree(int n) : BIT(n, 0) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] += BIT[i];
+        }
+    }
 };
 
 int main() {
@@ -93,10 +123,7 @@ int main() {
             for (auto [l, r, k] : axis[d]) compressed.push_back({l, r, (int) (lower_bound(deduped.begin(), deduped.end(), k) - deduped.begin())});
             sort(compressed.begin(), compressed.end());
 
-            int K = 0;
-            for (auto &e : compressed) K = max(K, e[2] + 1);
-            FenwickTree<long long> fw(K + 1);
-
+            FenwickTree<long long> fw(deduped.size());
             auto dnc = [&](auto &&self, int l, int r) -> long long {
                 if (l + 1 >= r) return 0;
 
@@ -128,10 +155,10 @@ int main() {
                     int p = 0;
                     auto s = 0LL;
                     for (int i : indices_r) {
-                        for (; p < indices_l.size() && compressed[indices_l[p]][1] < compressed[i][r]; p++) fw.update(compressed[indices_l[p]][2] + 1, 1);
-                        s += fw.pref_sum(compressed[i][2]);
+                        for (; p < indices_l.size() && compressed[indices_l[p]][1] < compressed[i][r]; p++) fw.update(compressed[indices_l[p]][2], 1);
+                        s += fw.prefix_sum(compressed[i][2]);
                     }
-                    while (p) fw.update(compressed[indices_l[--p]][2] + 1, -1);
+                    while (p) fw.update(compressed[indices_l[--p]][2], -1);
                     return s;
                 };
                 sum += process(indices_rr, true) - process(indices_rl, false);

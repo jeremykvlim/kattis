@@ -6,21 +6,31 @@ struct FenwickTree {
     vector<T> BIT;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] ^= v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] ^= v;
     }
 
-    T pref_xor(int i) {
+    T prefix_xor(int i) {
         T XOR = 0;
-        for (; i; i &= i - 1) XOR ^= BIT[i];
+        for (; i; i &= i - 1) XOR ^= BIT[i - 1];
         return XOR;
     }
 
     T range_xor_query(int l, int r) {
         if (l >= r) return 0;
-        return pref_xor(r) ^ pref_xor(l);
+        return prefix_xor(r) ^ prefix_xor(l);
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 0);
     }
 
     FenwickTree(int n) : BIT(n, 0) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] ^= BIT[i];
+        }
+    }
 };
 
 int main() {
@@ -35,7 +45,7 @@ int main() {
     vector<int> lazy(m + 1, 0);
     vector<unsigned long long> blocks(m + 1, 0), block_pref(m);
     for (int i = 0; i < n; i++) blocks[i >> 6] |= (unsigned long long) (s[i] - '0') << (i & 63);
-    FenwickTree<int> fw(m + 1);
+    FenwickTree<int> fw(m);
     auto block_mask = [&](int i) {
         auto mask = blocks[i] ^ (0ULL - b);
         b ^= lazy[i];
@@ -57,7 +67,7 @@ int main() {
             return {pos >> 6, pos & 63};
         };
         auto [i, shift] = get(l);
-        b = fw.pref_xor(i);
+        b = fw.prefix_xor(i);
         int k = (len + 63) >> 6, flip = 0;
         auto last_mask = ~0ULL >> ((64 - len) & 63);
         auto pref = [&](auto mask) {
@@ -91,7 +101,7 @@ int main() {
             tie(i, shift) = get(len);
             blocks[i] ^= ~0ULL << shift;
             lazy[i] ^= 1;
-            fw.update(i + 1, 1);
+            fw.update(i, 1);
         }
 
         auto apply = [&](int pos, int len) {

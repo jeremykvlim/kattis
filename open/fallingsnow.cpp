@@ -477,21 +477,51 @@ struct FenwickTree {
     vector<T> BIT;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] += v;
     }
 
-    T pref_sum(int i) {
+    T prefix_sum(int i) {
         T sum = 0;
-        for (; i; i &= i - 1) sum += BIT[i];
+        for (; i; i &= i - 1) sum += BIT[i - 1];
         return sum;
     }
 
     T range_sum_query(int l, int r) {
         if (l >= r) return 0;
-        return pref_sum(r) - pref_sum(l);
+        return prefix_sum(r) - prefix_sum(l);
+    }
+
+    int lower_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] < k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    int upper_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] <= k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 0);
     }
 
     FenwickTree(int n) : BIT(n, 0) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] += BIT[i];
+        }
+    }
 };
 
 int main() {
@@ -539,18 +569,18 @@ int main() {
     sort(levels.begin(), levels.end());
     levels.erase(unique(levels.begin(), levels.end()), levels.end());
 
-    FenwickTree<long long> fw_l(m + 1), fw_r(m + 1);
+    FenwickTree<long long> fw_l(levels.size()), fw_r(levels.size());
     vector<long long> l(m, 0), r(m, 0);
     for (int i = 0; i < m; i++) {
         int j = lower_bound(levels.begin(), levels.end(), intervals[i].first) - levels.begin();
-        l[i] = j ? fw_l.pref_sum(j) : 0;
-        fw_l.update(j + 1, intervals[i].second);
+        l[i] = fw_l.prefix_sum(j);
+        fw_l.update(j, intervals[i].second);
     }
 
     for (int i = m - 1; ~i; i--) {
         int j = lower_bound(levels.begin(), levels.end(), intervals[i].first) - levels.begin();
         r[i] = fw_r.range_sum_query(j + 1, levels.size());
-        fw_r.update(j + 1, intervals[i].second);
+        fw_r.update(j, intervals[i].second);
     }
 
     if (ranges::none_of(views::iota(0, m), [&](int i) { return l[i] && r[i] && dist[i]; })) {

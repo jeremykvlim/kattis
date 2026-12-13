@@ -6,21 +6,51 @@ struct FenwickTree {
     vector<T> BIT;
 
     void update(int i, T v) {
-        for (; i && i < BIT.size(); i += i & -i) BIT[i] += v;
+        for (; i < BIT.size(); i |= i + 1) BIT[i] += v;
     }
 
-    T pref_sum(int i) {
+    T prefix_sum(int i) {
         T sum = 0;
-        for (; i; i &= i - 1) sum += BIT[i];
+        for (; i; i &= i - 1) sum += BIT[i - 1];
         return sum;
     }
 
     T range_sum_query(int l, int r) {
         if (l >= r) return 0;
-        return pref_sum(r) - pref_sum(l);
+        return prefix_sum(r) - prefix_sum(l);
+    }
+
+    int lower_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] < k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    int upper_bound(T k) {
+        int i = 0;
+        for (int m = bit_floor(BIT.size()); m; m >>= 1)
+            if (i + m <= BIT.size() && BIT[i + m - 1] <= k) {
+                i += m;
+                k -= BIT[i - 1];
+            }
+        return i;
+    }
+
+    void reset() {
+        fill(BIT.begin(), BIT.end(), 0);
     }
 
     FenwickTree(int n) : BIT(n, 0) {}
+    FenwickTree(const vector<T> &a) : BIT(a) {
+        for (int i = 0; i < BIT.size(); i++) {
+            int j = i | (i + 1);
+            if (j < BIT.size()) BIT[j] += BIT[i];
+        }
+    }
 };
 
 int main() {
@@ -30,8 +60,8 @@ int main() {
     int n;
     cin >> n;
 
-    vector<int> s(n + 1), first(n + 1, -1), prev(n + 1, -1), next(n + 1, -1);
-    for (int i = 1; i <= n; i++) {
+    vector<int> s(n), first(n + 1, -1), prev(n + 1, -1), next(n, -1);
+    for (int i = 0; i < n; i++) {
         cin >> s[i];
 
         if (first[s[i]] == -1) first[s[i]] = i;
@@ -40,14 +70,14 @@ int main() {
         prev[s[i]] = i;
     }
 
-    FenwickTree<int> fw(n + 1);
+    FenwickTree<int> fw(n);
     int a = INT_MAX;
-    for (int i = n; i; i--)
+    for (int i = n - 1; ~i; i--)
         if (next[i] != -1) {
-            if (fw.pref_sum(next[i])) a = min(a, s[i]);
+            if (fw.prefix_sum(next[i])) a = min(a, s[i]);
 
-            fw.update(i + 1, 1);
-            fw.update(next[i] + 1, -1);
+            fw.update(i, 1);
+            fw.update(next[i], -1);
         }
 
     if (a == INT_MAX) {
@@ -57,7 +87,7 @@ int main() {
 
     int b = INT_MAX, count = 1;
     vector<int> pref(n + 1, 0);
-    for (int i = first[a]; i <= n; i++) {
+    for (int i = first[a]; i < n; i++) {
         if (s[i] == a) {
             count++;
             continue;
