@@ -1,11 +1,17 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-struct SegmentTree {
+struct PURQSegmentTree {
     struct Monoid {
         long long minimum, maximum;
 
-        Monoid() : minimum(1e18), maximum(-1e18) {}
+        Monoid() : minimum(LLONG_MAX), maximum(LLONG_MIN) {}
+
+        auto & operator=(const pair<long long, long long> &v) {
+            minimum = v.first;
+            maximum = v.second;
+            return *this;
+        }
 
         auto & operator+=(const Monoid &monoid) {
             minimum = min(minimum, monoid.minimum);
@@ -21,58 +27,95 @@ struct SegmentTree {
 
     int n;
     vector<Monoid> ST;
-    vector<int> indices;
-
-    SegmentTree(int n) : n(n), ST(2 * n), indices(n, -1) {}
-
-    int midpoint(int l, int r) {
-        int i = 1 << __lg(r - l);
-        return min(l + i, r - (i >> 1));
-    }
 
     void pull(int i) {
         ST[i] = ST[i << 1] + ST[i << 1 | 1];
     }
 
-    void point_update(int p, long long minimum, long long maximum, int k) {
-        point_update(1, p, minimum, maximum, k, 0, n);
+    void build() {
+        for (int i = n - 1; i; i--) pull(i);
     }
 
-    void point_update(int i, int pos, long long minimum, long long maximum, int k, int l, int r) {
-        if (l + 1 == r) {
-            ST[i].minimum = minimum;
-            ST[i].maximum = maximum;
-            indices[l] = k;
-            return;
+    void point_update(int i, const pair<long long, long long> &v) {
+        for (ST[i += n] = v; i > 1; i >>= 1) pull(i >> 1);
+    }
+
+    Monoid range_query(int l, int r) {
+        Monoid ml, mr;
+        for (l += n, r += n; l < r; l >>= 1, r >>= 1) {
+            if (l & 1) ml = ml + ST[l++];
+            if (r & 1) mr = ST[--r] + mr;
         }
 
-        int m = midpoint(l, r);
-        if (pos < m) point_update(i << 1, pos, minimum, maximum, k, l, m);
-        else point_update(i << 1 | 1, pos, minimum, maximum, k, m, r);
-
-        pull(i);
+        return ml + mr;
     }
 
-    vector<int> range_update(int ql, int qr, long long x, bool b) {
-        vector<int> broken;
-        range_update(1, ql, qr, x, b, broken, 0, n);
-        return broken;
+    template <typename F>
+    int min_left(int r, F valid) {
+        if (!r) return 0;
+
+        r += n;
+
+        Monoid monoid;
+        do {
+            for (r--; r > 1 && (r & 1); r >>= 1);
+
+            auto m = ST[r] + monoid;
+            if (!valid(m)) {
+                while (r < n) {
+                    r = r << 1 | 1;
+
+                    m = ST[r] + monoid;
+                    if (valid(m)) {
+                        monoid = m;
+                        r--;
+                    }
+                }
+                return r + 1 - n;
+            }
+
+            monoid = m;
+        } while ((r & -r) != r);
+
+        return 0;
     }
 
-    void range_update(int i, int ql, int qr, long long x, int b, vector<int> &broken, int l, int r) {
-        if (qr <= l || r <= ql || (!b ? ST[i].maximum <= x : ST[i].minimum >= x)) return;
-        if (l + 1 == r) {
-            ST[i] = {};
-            broken.emplace_back(indices[l]);
-            return;
-        }
+    template <typename F>
+    int max_right(int l, F valid) {
+        if (l == n) return n;
 
-        int m = midpoint(l, r);
-        range_update(i << 1, ql, qr, x, b, broken, l, m);
-        range_update(i << 1 | 1, ql, qr, x, b, broken, m, r);
+        l += n;
 
-        pull(i);
+        Monoid monoid;
+        do {
+            for (; !(l & 1); l >>= 1);
+
+            auto m = monoid + ST[l];
+            if (!valid(m)) {
+                while (l < n) {
+                    l <<= 1;
+
+                    m = monoid + ST[l];
+                    if (valid(m)) {
+                        monoid = m;
+                        l++;
+                    }
+                }
+                return l - n;
+            }
+
+            monoid = m;
+            l++;
+        } while ((l & -l) != l);
+
+        return n;
     }
+
+    auto & operator[](int i) {
+        return ST[i];
+    }
+
+    PURQSegmentTree(int n) : n(n), ST(2 * n) {}
 };
 
 int main() {
@@ -85,25 +128,38 @@ int main() {
     vector<long long> x(n), y(n), xs;
     for (int i = 0; i < n; i++) {
         cin >> x[i] >> y[i];
-
         xs.emplace_back(x[i]);
     }
     sort(xs.begin(), xs.end());
     xs.erase(unique(xs.begin(), xs.end()), xs.end());
 
-    SegmentTree st(xs.size());
+    PURQSegmentTree st(bit_ceil(xs.size()));
+    vector<int> indices(xs.size(), -1);
     for (int i = 0; i < n; i++) {
         auto l = x[i] - 2 * y[i], r = x[i] + 2 * y[i];
-        int p = lower_bound(xs.begin(), xs.end(), x[i]) - xs.begin();
+        int p = lower_bound(xs.begin(), xs.end(), x[i]) - xs.begin(), ql = upper_bound(xs.begin(), xs.end(), l) - xs.begin(), qr = lower_bound(xs.begin(), xs.end(), r) - xs.begin();
 
-        auto broken_l = st.range_update(upper_bound(xs.begin(), xs.end(), l) - xs.begin(), p + 1, x[i], false);
-        auto broken_r = st.range_update(p + 1, lower_bound(xs.begin(), xs.end(), r) - xs.begin(), x[i], true);
-        broken_l.insert(broken_l.end(), broken_r.begin(), broken_r.end());
-        sort(broken_l.begin(), broken_l.end());
-        cout << broken_l.size() << " ";
-        for (int j : broken_l) cout << j << " ";
+        vector<int> broken;
+        auto remove = [&](int j) {
+            broken.emplace_back(indices[j]);
+            st.point_update(j, {LLONG_MAX, LLONG_MIN});
+        };
+        for (int j = p + 1; j > ql;) {
+            j = st.min_left(j, [&](const auto &m) { return m.maximum <= x[i]; }) - 1;
+            if (j < ql) break;
+            remove(j);
+        }
+        for (int j = p + 1; j < qr; j++) {
+            j = st.max_right(j, [&](const auto &m) { return m.minimum >= x[i]; });
+            if (j >= qr) break;
+            remove(j);
+        }
+        sort(broken.begin(), broken.end());
+        cout << broken.size() << " ";
+        for (int j : broken) cout << j << " ";
         cout << "\n";
 
-        st.point_update(p, l, r, i + 1);
+        st.point_update(p, {l, r});
+        indices[p] = i + 1;
     }
 }
