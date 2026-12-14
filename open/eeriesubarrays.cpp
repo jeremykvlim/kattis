@@ -8,58 +8,34 @@ int main() {
     int n;
     cin >> n;
 
-    vector<int> indices(n + 1, 0);
-    for (int i = 1; i <= n; i++) {
+    int size = ceil(sqrt(n)), blocks = (n + size - 1) / size;
+    vector<int> indices(n + 1), a(n);
+    vector<vector<int>> freq(blocks, vector<int>(2 * size + 1, 0));
+    for (int i = 0; i < n; i++) {
         int pi;
         cin >> pi;
 
         indices[pi] = i;
-    }
-
-    int size = ceil(sqrt(n)), blocks = (n + size - 1) / size;
-    vector<int> b_l(blocks), b_r(blocks);
-    for (int b = 0; b < blocks; b++) {
-        b_l[b] = b * size + 1;
-        b_r[b] = min(n, (b + 1) * size);
-    }
-
-    vector<int> a(n + 1, 0);
-    for (int i = 1; i <= n; i++) a[i] = -i;
-
-    vector<int> base(blocks, 0);
-    vector<vector<int>> freq(blocks, vector<int>(2 * size + 1, 0));
-    for (int b = 0; b < blocks; b++) {
-        base[b] = a[b_l[b]];
-        for (int i = b_l[b]; i <= b_r[b]; i++) freq[b][a[i] - base[b] + size]++;
+        int b = i / size;
+        a[i] = i % size + 1;
+        freq[b][size + a[i]]++;
     }
 
     auto scary = 0LL;
-    vector<int> diff(blocks, 0);
-    for (int pi = n; pi; pi--) {
-        int i = indices[pi], b = (i - 1) / size, temp = a[i];
-        if (i == b_l[b]) {
-            base[b] += 2;
-            for (int j = i; j <= b_r[b]; j++) {
-                if (a[j] == temp) scary++;
-                a[j] += 2;
-            }
-        } else
-            for (int j = i; j <= b_r[b]; j++) {
-                if (a[j] == temp) scary++;
-
-                int k = a[j] - base[b];
-                freq[b][k + size]--;
-                a[j] += 2;
-                freq[b][k + 2 + size]++;
-            }
-
-        for (int j = b + 1, sum = 0; j < blocks; j++) {
-            sum += diff[j];
-            int k = temp - sum - base[j] + size;
-            if (0 <= k && k < 2 * size + 1) scary += freq[j][k];
+    for (int pi = 1; pi <= n; pi++) {
+        int i = indices[pi], b = i / size, r = min(n, (b + 1) * size), temp = a[i], target = temp - a[r - 1];
+        for (; i < r; i++) {
+            int k = a[i];
+            scary += k == temp;
+            freq[b][size + k]--;
+            freq[b][size + k - 2]++;
+            a[i] = k - 2;
         }
 
-        if (b + 1 < blocks) diff[b + 1] += 2;
+        for (b++; b < blocks; b++) {
+            if (0 <= target + size && target + size <= 2 * size) scary += freq[b][target + size];
+            target -= a[min(n, (b + 1) * size) - 1];
+        }
     }
     cout << scary;
 }
