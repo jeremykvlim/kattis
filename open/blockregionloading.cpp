@@ -70,8 +70,8 @@ int main() {
     sort(zs.begin(), zs.end());
     zs.erase(unique(zs.begin(), zs.end()), zs.end());
 
-    vector<array<int, 4>> sweep;
-    for (auto [x, y, z] : points) sweep.push_back({x, y, (int) (lower_bound(zs.begin(), zs.end(), z) - zs.begin()), 0});
+    vector<array<int, 5>> sweep;
+    for (auto [x, y, z] : points) sweep.push_back({x, y, (int) (lower_bound(zs.begin(), zs.end(), z) - zs.begin()), 0, 0});
 
     for (int q = 0; q < Q; q++) {
         int x1, y1, z1, x2, y2, z2;
@@ -84,20 +84,19 @@ int main() {
         y2 += R;
         z2 += R;
 
-        for (auto mask = 0U; mask < 8; mask++) sweep.push_back({mask & 1 ? x1 - 1 : x2,
-                                                                mask & 2 ? y1 - 1 : y2,
-                                                                (int) (upper_bound(zs.begin(), zs.end(), mask & 4 ? z1 - 1 : z2) - zs.begin()),
-                                                                (popcount(mask) & 1) ? -q - 1 : q + 1});
+        int zl = lower_bound(zs.begin(), zs.end(), z1) - zs.begin(), zr = upper_bound(zs.begin(), zs.end(), z2) - zs.begin();
+        if (zl == zr) continue;
 
+        for (auto mask = 0U; mask < 4; mask++) sweep.push_back({mask & 1 ? x1 - 1 : x2, mask & 2 ? y1 - 1 : y2, zl, zr, (popcount(mask) & 1) ? -q - 1 : q + 1});
     }
-    sort(sweep.begin(), sweep.end(), [&](const auto &a1, const auto &a2) { return a1[0] != a2[0] ? a1[0] < a2[0] : !a1[3] > !a2[3]; });
+    sort(sweep.begin(), sweep.end(), [&](const auto &a1, const auto &a2) { return a1[0] != a2[0] ? a1[0] < a2[0] : !a1[4] > !a2[4]; });
 
     auto temp = sweep;
     vector<int> count(Q);
     FenwickTree<int> fw(zs.size());
     auto dnc = [&](auto &&self, int l, int r, auto &from, auto &to) -> void {
-        if (l + 1 >= r) {
-            if (l + 1 == r) to[l] = from[l];
+        if (l + 1 == r) {
+            to[l] = from[l];
             return;
         }
 
@@ -108,12 +107,12 @@ int main() {
         int i = l, j = l, k = m;
         for (; k < r; j++, k++) {
             for (; i < m && from[i][1] <= from[k][1]; i++, j++) {
-                if (!from[i][3]) fw.update(from[i][2], 1);
+                if (!from[i][4]) fw.update(from[i][2], 1);
                 to[j] = from[i];
             }
 
-            if (from[k][3]) {
-                int q = from[k][3], c = fw.prefix_sum(from[k][2]);
+            if (from[k][4]) {
+                int q = from[k][4], c = fw.range_sum_query(from[k][2], from[k][3]);
                 if (q > 0) count[q - 1] += c;
                 else count[-q - 1] -= c;
             }
@@ -121,7 +120,7 @@ int main() {
         }
 
         for (; l < i; l++)
-            if (!from[l][3]) fw.update(from[l][2], -1);
+            if (!from[l][4]) fw.update(from[l][2], -1);
 
         for (; i < m; i++, j++) to[j] = from[i];
     };
