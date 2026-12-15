@@ -51,8 +51,18 @@ int main() {
             if ((mask >> i) & 1) waste[mask] += ((long long) w * h - (long long) cards[i][0] * cards[i][1]) * cards[i][2];
     }
 
-    vector<long long> dp(1 << n, 1e13);
-    dp[0] = 0;
-    for (int i = 1; i < min(n, k); i++) dp = min_plus_subset_convolve(dp, waste);
-    cout << dp.back();
+    auto mul = [&](const auto &a, const auto &b) {
+        return min_plus_subset_convolve(a, b);
+    };
+
+    auto pow = [&](auto base, unsigned exponent) {
+        auto value = base;
+
+        for (int i = bit_width(exponent) - 2; i >= 0; i--) {
+            value = mul(value, value);
+            if ((exponent >> i) & 1) value = mul(value, base);
+        }
+        return value;
+    };
+    cout << pow(waste, min(n, k)).back();
 }

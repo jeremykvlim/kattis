@@ -140,13 +140,26 @@ int main() {
                 first[m1] = min(first[m1], first[m3]);
                 middle[m1] = min(middle[m1], middle[m3]);
             }
-
     time = min(time, first.back());
+
+    auto mul = [&](const auto &a, const auto &b) {
+        return min_plus_subset_convolve(a, b, all - 1);
+    };
+
+    auto pow = [&](auto base, unsigned exponent) {
+        auto value = base;
+        
+        for (int i = bit_width(exponent) - 2; i >= 0; i--) {
+            value = mul(value, value);
+            if ((exponent >> i) & 1) value = mul(value, base);
+        }
+        return value;
+    };
+
     if (k > 2) {
         auto temp = middle;
         temp[0] = 0;
-        for (int _ = 1; _ < k - 2; _ <<= 1) temp = min_plus_subset_convolve(temp, temp, all - 1);
-        first = min_plus_subset_convolve(first, temp, all - 1);
+        first = mul(first, pow(temp, k - 2));
     }
 
     for (int m1 = 1; m1 < all - 1; m1++) {

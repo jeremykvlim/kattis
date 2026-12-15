@@ -162,6 +162,32 @@ vector<Point<T>> monotone_chain(vector<Point<T>> points, bool collinear = false)
     return convex_hull;
 }
 
+template <typename T>
+vector<T> min_plus_subset_convolve(const vector<T> &a, const vector<T> &b, size_t truncate = INT_MAX) {
+    constexpr int size = 16;
+    static const auto pairs = [] {
+        array<vector<pair<int, int>>, size> pairs;
+        for (int s = 0; s < size; s++)
+            for (int t = s;; t = (t - 1) & s) {
+                pairs[s].emplace_back(t, s ^ t);
+                if (!t) break;
+            }
+        return pairs;
+    }();
+
+    int n = min(a.size(), truncate);
+    vector<T> c(n, numeric_limits<T>::max() / 4);
+    for (int s = 0; s < n; s += size) {
+        int m = min(size, n - s);
+        for (int t = s;; t = (t - size) & s) {
+            for (int i = 0; i < m; i++)
+                for (auto [j, k] : pairs[i]) c[i + s] = min(c[i + s], a[j + t] + b[k + (s ^ t)]);
+            if (!t) break;
+        }
+    }
+    return c;
+}
+
 int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
@@ -184,8 +210,9 @@ int main() {
         for (int i = convex_hull.size() - 1, j = 0; j < convex_hull.size(); i = j++) dist[mask] += euclidean_dist(convex_hull[i], convex_hull[j]);
     }
 
-    for (int m1 = 1; m1 < 1 << n; m1++)
-        for (int m2 = m1; m2; --m2 &= m1)
-            if (popcount((unsigned) m2) > 2) dp[m1] = min(dp[m1], dp[m1 ^ m2] + dist[m2]);
-    cout << fixed << setprecision(6) << dp.back();
+    for (int mask = 1; mask < 1 << n; mask++)
+        if (popcount((unsigned) mask) < 3) dist[mask] = 1e18;
+
+    for (int i = 1; i < n / 3; i <<= 1) dist = min_plus_subset_convolve(dist, dist);
+    cout << fixed << setprecision(6) << dist.back();
 }

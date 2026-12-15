@@ -60,7 +60,18 @@ int main() {
                                     5 * (1 + (p1 != p2) + (p2 != p3) + (p3 != p4) + (p4 != p5)));
 
     time[0] = 0;
-    auto dp = time;
-    for (int i = 1; i < (n + 4) / 5; i++) dp = min_max_subset_convolve(dp, time);
-    cout << dp.back();
+    auto mul = [&](const auto &a, const auto &b) {
+        return min_max_subset_convolve(a, b);
+    };
+
+    auto pow = [&](auto base, unsigned exponent) {
+        auto value = base;
+        
+        for (int i = bit_width(exponent) - 2; i >= 0; i--) {
+            value = mul(value, value);
+            if ((exponent >> i) & 1) value = mul(value, base);
+        }
+        return value;
+    };
+    cout << pow(time, (n + 4) / 5).back();
 }
