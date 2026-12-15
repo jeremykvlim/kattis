@@ -1,6 +1,32 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+template <typename T>
+vector<T> min_max_subset_convolve(const vector<T> &a, const vector<T> &b, size_t truncate = INT_MAX) {
+    constexpr int size = 16;
+    static const auto pairs = [] {
+        array<vector<pair<int, int>>, size> pairs;
+        for (int s = 0; s < size; s++)
+            for (int t = s;; t = (t - 1) & s) {
+                pairs[s].emplace_back(t, s ^ t);
+                if (!t) break;
+            }
+        return pairs;
+    }();
+
+    int n = min(a.size(), truncate);
+    vector<T> c(n, numeric_limits<T>::max() / 4);
+    for (int s = 0; s < n; s += size) {
+        int m = min(size, n - s);
+        for (int t = s;; t = (t - size) & s) {
+            for (int i = 0; i < m; i++)
+                for (auto [j, k] : pairs[i]) c[i + s] = min(c[i + s], max(a[j + t], b[k + (s ^ t)]));
+            if (!t) break;
+        }
+    }
+    return c;
+}
+
 int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
@@ -30,18 +56,11 @@ int main() {
                     for (int p5 = 1; p5 < n + 1; p5++)
                         time[((1 << p1) | (1 << p2) | (1 << p3) | (1 << p4) | (1 << p5)) >> 1] =
                                 min(time[((1 << p1) | (1 << p2) | (1 << p3) | (1 << p4) | (1 << p5)) >> 1],
-                                    dist[0][p1] + dist[p1][p2] + dist[p2][p3] + dist[p3][p4] + dist[p4][p5] + dist[p5][n + 1]
-                                    + 5 * (1 + (p1 != p2) + (p2 != p3) + (p3 != p4) + (p4 != p5)));
+                                    dist[0][p1] + dist[p1][p2] + dist[p2][p3] + dist[p3][p4] + dist[p4][p5] + dist[p5][n + 1] +
+                                    5 * (1 + (p1 != p2) + (p2 != p3) + (p3 != p4) + (p4 != p5)));
 
-    vector<long long> dp(1 << n, INT_MAX);
-    dp[0] = 0;
-    for (int i = 0; i < ceil((double) n / 5); i++) {
-        auto temp = dp;
-        for (int m1 = 0; m1 < 1 << n; m1++)
-            if (time[m1] < INT_MAX)
-                for (int m2 = ((1 << n) - 1) & ~m1; m2 >= 0; --m2 &= ~m1) temp[m1 | m2] = min(max(dp[m2], time[m1]), temp[m1 | m2]);
-        dp = temp;
-    }
-
+    time[0] = 0;
+    auto dp = time;
+    for (int i = 1; i < (n + 4) / 5; i++) dp = min_max_subset_convolve(dp, time);
     cout << dp.back();
 }

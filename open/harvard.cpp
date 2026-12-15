@@ -5,110 +5,98 @@ int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
 
-    int b, s;
-    cin >> b >> s;
-    cin.ignore();
+    int B, s;
+    cin >> B >> s;
 
-    string S;
-    getline(cin, S);
+    vector<int> ops, ids(14, -1);
+    int v = 0;
+    string t;
+    while (cin >> t)
+        if (t[0] == 'E') ops.emplace_back(0);
+        else if (t[0] == 'R') ops.emplace_back(-stoi(t.substr(1)));
+        else {
+            int i = stoi(t.substr(1));
+            if (!~ids[i]) ids[i] = v++;
+            ops.emplace_back(ids[i] + 1);
+        }
 
-    istringstream iss(S);
-    vector<string> tokens(istream_iterator<string>{iss}, istream_iterator<string>{});
-    vector<char> ops;
-    vector<int> repeats, indices;
-    vector<vector<int>> adj_list;
-    int pos = 0, v = 0;
-    auto build = [&](auto &&self) -> int {
-        auto node = [&](char op, int n, int i = -1) -> int {
-            ops.emplace_back(op);
-            repeats.emplace_back(n);
-            indices.emplace_back(i);
-            adj_list.emplace_back();
-            return ops.size() - 1;
-        };
+    vector<int> indices(v);
+    iota(indices.begin(), indices.end(), 0);
 
-        int x = node('#', 1);
-        while (pos < tokens.size() && tokens[pos] != "E")
-            if (tokens[pos][0] == 'V') {
-                int i = stoi(tokens[pos++].substr(1));
-                v = max(v, i);
-                int y = node('V', 0, i - 1);
-                adj_list[x].emplace_back(y);
-            } else if (tokens[pos][0] == 'R') {
-                int y = node('R', stoi(tokens[pos++].substr(1))), z = self(self);
-                adj_list[x].emplace_back(y);
-                adj_list[y].emplace_back(z);
+    int pos = 0;
+    vector<vector<long long>> count(v, vector<long long>(v, 0));
+    auto dfs1 = [&](auto &&self, long long reps = 1) -> pair<int, int> {
+        int first = -1, last = -1;
+        while (pos < ops.size()) {
+            int x = ops[pos++];
+            if (!x) break;
+
+            int l, r;
+            if (x > 0) l = r = indices[x - 1];
+            else {
+                tie(l, r) = self(self, reps * -x);
+                if (~l) count[r][l] += reps * (-x - 1);
             }
 
-        if (pos < tokens.size() && tokens[pos] == "E") pos++;
-        return x;
-    };
-    int root = build(build);
-
-    vector<vector<long long>> count(v, vector<long long>(v, 0));
-    int R = -1, C = -1;
-    auto dfs = [&](auto &&self, int i, int mask = 0, long long reps = 1) {
-        if (ops[i] == 'V') {
-            if ((mask >> indices[i]) & 1) C = -1;
-            else R = C = indices[i];
-            return;
+            if (!~l) continue;
+            if (!~first) first = l;
+            if (~last) count[last][l] += reps;
+            last = r;
         }
-
-        int r = -1, c = -1;
-        for (int j : adj_list[i]) {
-            self(self, j, mask, reps * repeats[i]);
-            if (~C && ~r) count[r][C] += reps * repeats[i];
-            if (~C) r = R;
-            if (!~c) c = C;
-        }
-        C = c;
-        if (~c) count[R][c] += reps * (repeats[i] - 1);
+        return {first, last};
     };
-    dfs(dfs, root);
+    dfs1(dfs1);
 
     auto base = 1LL;
-    for (auto row : count) base += accumulate(row.begin(), row.end(), 0LL);
+    for (auto &row : count) base += accumulate(row.begin(), row.end(), 0LL);
     if (v <= s) {
         cout << base;
         exit(0);
     }
 
-    auto least = LLONG_MAX;
-    int banks = min(b - 1, v / (s / 2 + 1)) - 1;
-    vector<long long> dp1(1 << v, 0), dp2(1 << v, 0);
-    for (int m1 = 0; m1 < 1 << v; m1++)
-        if (popcount((unsigned) m1) == s) {
-            for (auto &row : count) fill(row.begin(), row.end(), 0);
-            R = C = -1;
-            dfs(dfs, root, m1);
+    int k = v - s;
+    if (k <= s) {
+        cout << base + 1 << "\n";
+        exit(0);
+    }
 
-            auto curr = base + (C != -1);
-            for (auto row : count) curr += accumulate(row.begin(), row.end(), 0LL);
+    vector<int> zero(v, 0);
+    fill(zero.end() - s, zero.end(), 1);
 
-            if (s == 1) {
-                for (int i = 0; i < v; i++) curr -= count[i][i];
-                least = min(least, curr);
-                continue;
+    auto c = LLONG_MAX;
+    vector<long long> pref(k);
+    vector<vector<int>> banks(B - 1);
+    do {
+        pos = 0;
+        for (int i = 0, j = 0; i < v; i++) indices[i] = zero[i] ? -1 : j++;
+        for (auto &row : count) fill(row.begin(), row.end(), 0LL);
+        dfs1(dfs1);
+
+        for (int i = 0; i < k; i++) {
+            pref[i] = 0;
+            for (int j = 0; j < i; j++) {
+                count[i][j] += count[j][i];
+                pref[i] += count[i][j];
             }
-
-            int m2 = ~m1 + (1 << v);
-            for (int m3 = (m1 + 1) & m2; m3; m3 = ((m3 | m1) + 1) & m2) {
-                dp1[m3] = 0;
-
-                if (popcount((unsigned) m3) <= s) {
-                    int i = countr_zero((unsigned) m3);
-                    dp2[m3] = dp2[m3 & (m3 - 1)] - count[i][i];
-                    for (int j = i + 1; j < v; j++)
-                        if ((m3 >> j) & 1) dp2[m3] -= count[i][j] + count[j][i];
-
-                    dp1[m3] = dp2[m3];
-                }
-            }
-
-            for (int _ = banks, m3 = 1 << __lg(m2); _ && m3 && m3 != m2; _--, m3 |= 1 << __lg(m2 - m3))
-                for (int m4 = m2; m4 > 0; --m4 &= m2)
-                    for (int m5 = m4 - m3; m5 > 0; --m5 &= m4 - m3) dp1[m4] = min(dp1[m4], dp1[m4 - m5] + dp2[m5]);
-            least = min(least, curr + dp1[m2]);
         }
-    cout << least;
+
+        auto dfs2 = [&](auto &&self, int i = 0, int used = 0, long long cost = 1) -> void {
+            if (c <= cost) return;
+            if (i == k) {
+                c = cost;
+                return;
+            }
+
+            for (int b = 0; b <= used && b < B - 1; b++)
+                if (banks[b].size() != s) {
+                    auto sum = cost + pref[i];
+                    for (int j : banks[b]) sum -= count[i][j];
+                    banks[b].emplace_back(i);
+                    self(self, i + 1, used + (b == used), sum);
+                    banks[b].pop_back();
+                }
+        };
+        dfs2(dfs2);
+    } while (next_permutation(zero.begin(), zero.end()));
+    cout << base + c;
 }
