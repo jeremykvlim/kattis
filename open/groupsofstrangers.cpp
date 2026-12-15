@@ -83,11 +83,6 @@ struct TwoSATSystem {
     }
 };
 
-template <typename T>
-T gospers_hack(T mask) {
-    T lsb_mask = mask | (mask - 1);
-    return (lsb_mask + 1) | (((~lsb_mask & -~lsb_mask) - 1) >> (countr_zero(mask) + 1));
-}
 
 int main() {
     ios::sync_with_stdio(false);
@@ -96,190 +91,76 @@ int main() {
     int n, m;
     cin >> n >> m;
 
-    vector<int> degree(n, 0);
-    vector<vector<int>> adj_list(n);
-    vector<vector<bool>> adj_matrix(n, vector<bool>(n, false));
     vector<pair<int, int>> edges(m);
-    for (auto &[a, b] : edges) {
-        cin >> a >> b;
-        a--;
-        b--;
+    vector<vector<int>> adj_list(n);
+    vector<bitset<1000>> coverage(n, bitset<1000>(0));
+    for (auto &[u, v] : edges) {
+        cin >> u >> v;
+        u--;
+        v--;
 
-        degree[a]++;
-        degree[b]++;
-        adj_list[a].emplace_back(b);
-        adj_list[b].emplace_back(a);
-        adj_matrix[a][b] = adj_matrix[b][a] = true;
+        adj_list[u].emplace_back(v);
+        adj_list[v].emplace_back(u);
+        coverage[u][v] = coverage[v][u] = true;
     }
 
-    for (int s = 0; s < n; s++)
-        if (degree[s] && degree[s] <= 15) {
-            queue<int> q;
-            q.emplace(s);
-            vector<int> dist(n, -1);
-            dist[s] = 0;
-            while (!q.empty()) {
-                int v = q.front();
-                q.pop();
+    bitset<1000> target(0);
+    for (int v = 0; v < n; v++) coverage[v][v] = target[v] = true;
 
-                if (dist[v] == 2) continue;
+    int s = 0;
+    vector<int> managers;
+    for (; s < n; s++) {
+        int d = adj_list[s].size();
+        if (!d || d > 15) continue;
 
-                for (int u : adj_list[v])
-                    if (dist[u] == -1) {
-                        dist[u] = dist[v] + 1;
-                        q.emplace(u);
-                    }
+        auto covers = [&](unsigned mask) {
+            bitset<1000> covered(0);
+            for (; mask; mask &= mask - 1) covered |= coverage[adj_list[s][countr_zero(mask)]];
+            return covered == target;
+        };
+        if (!covers((1U << d) - 1)) continue;
+
+        for (auto mask = 1U; mask < 1U << d; mask++)
+            if (popcount(mask) == min(d, 8) && covers(mask)) {
+                for (int i = 0; i < d; i++)
+                    if (((mask >> i) & 1) && covers(mask ^ (1U << i))) mask ^= 1U << i;
+
+                for (int i = 0; i < d; i++)
+                    if ((mask >> i) & 1) managers.emplace_back(adj_list[s][i]);
+                break;
             }
-            bool valid = true;
-            for (int i = 0; i < n; i++)
-                if (dist[i] == -1 || dist[i] > 2) {
-                    valid = false;
-                    break;
-                }
-            if (!valid) continue;
+        if (!managers.empty()) break;
+    }
 
-            int d = degree[s];
-            vector<bitset<1000>> coverage(d, 0);
-            for (int i = 0; i < d; i++) {
-                int v = adj_list[s][i];
-                coverage[i][v] = true;
-                for (int u : adj_list[v]) coverage[i][u] = true;
-            }
+    int k = managers.size();
+    for (int assign = 0; assign < 1 << (k - 1); assign++) {
+        vector<unsigned> colors(n, 7);
+        colors[s] = 4;
+        for (int v : adj_list[s]) colors[v] &= 3;
 
-            bitset<1000> target(0);
-            for (int i = 0; i < n; i++)
-                if (i != s) target[i] = true;
-
-            vector<int> neighbors;
-            auto check_subsets = [&](int k) {
-                for (auto m1 = (1U << k) - 1; m1 < 1 << d;) {
-                    bitset<1000> temp;
-                    for (auto i = m1; i; i &= i - 1) temp |= coverage[countr_zero(i)];
-                    if ((temp & target) == target) {
-                        for (int i = 0; i < d; i++)
-                            if ((m1 >> i) & 1) neighbors.emplace_back(adj_list[s][i]);
-                        return true;
-                    }
-                    auto m2 = gospers_hack(m1);
-                    if (m1 >= m2) break;
-                    m1 = m2;
-                }
-                return false;
-            };
-
-            if (d <= 8) {
-                for (int k = 1; k <= d; k++)
-                    if (check_subsets(k)) break;
-            } else check_subsets(8);
-            if (neighbors.empty()) continue;
-
-            int k = neighbors.size();
-            vector<int> indices(n, -1);
-            for (int i = 0; i < k; i++) indices[neighbors[i]] = i;
-
-            for (int assign = 0; assign < 1 << k; assign++) {
-                vector<unsigned> colors(n, (1 << 3) - 1);
-                q = queue<int>();
-                auto propagate = [&](int v, int bit) -> bool {
-                    if (!has_single_bit(colors[v])) colors[v] &= bit;
-                    if (!colors[v]) return false;
-                    if (has_single_bit(colors[v])) q.emplace(v);
-                    return true;
-                };
-                if (!propagate(s, 1 << 2)) continue;
-
-                valid = true;
-                for (int i = 0; i < k; i++)
-                    if (!propagate(neighbors[i], 1 << ((assign >> i) & 1))) {
-                        valid = false;
-                        break;
-                    }
-                if (!valid) continue;
-
-                for (int i = 0; i < k && valid; i++)
-                    for (int j = i + 1; j < k; j++)
-                        if (adj_matrix[neighbors[i]][neighbors[j]] && colors[neighbors[i]] == colors[neighbors[j]]) {
-                            valid = false;
-                            break;
-                        }
-                if (!valid) continue;
-
-                while (!q.empty() && valid) {
-                    int v = q.front();
-                    q.pop();
-
-                    for (int u : adj_list[v])
-                        if (colors[u] & colors[v]) {
-                            colors[u] &= ~colors[v];
-                            if (!colors[u]) {
-                                valid = false;
-                                break;
-                            }
-                            if (has_single_bit(colors[u])) q.emplace(u);
-                        }
-                }
-                if (!valid) continue;
-
-                for (int v = 0; v < n; v++)
-                    if (v != s && popcount(colors[v]) == 3) {
-                        valid = false;
-                        break;
-                    }
-                if (!valid) continue;
-
-                int count = 0;
-                vector<int> id(n, -1);
-                vector<array<int, 2>> options(n, {-1, -1});
-                for (int v = 0; v < n; v++)
-                    if (!has_single_bit(colors[v])) {
-                        int c1 = countr_zero(colors[v]), c2 = countr_zero(colors[v] ^ (1 << c1));
-                        options[v] = {c1, c2};
-                        id[v] = count++;
-                    }
-
-                TwoSATSystem sat(count);
-                auto ban_color = [&](int v, int c) {
-                    if (id[v] == -1) return;
-
-                    auto [c1, c2] = options[v];
-                    if (c1 == c && c2 != c) sat.assign(id[v]);
-                    else if (c2 == c && c1 != c) sat.assign(~id[v]);
-                };
-
-                for (auto [u, v] : edges) {
-                    if (has_single_bit(colors[u]) && has_single_bit(colors[v])) {
-                        if (colors[u] == colors[v]) {
-                            valid = false;
-                            break;
-                        }
-                        continue;
-                    }
-
-                    if (!has_single_bit(colors[v]) && has_single_bit(colors[u])) {
-                        ban_color(v, countr_zero(colors[u]));
-                        continue;
-                    }
-
-                    if (!has_single_bit(colors[u]) && has_single_bit(colors[v])) {
-                        ban_color(u, countr_zero(colors[v]));
-                        continue;
-                    }
-
-                    if (!has_single_bit(colors[u]) && !has_single_bit(colors[v]))
-                        for (int i = 0; i < 2; i++)
-                            for (int j = 0; j < 2; j++)
-                                if (options[u][i] == options[v][j]) sat.add_clause(!i ? id[u] : ~id[u], !j ? id[v] : ~id[v]);
-                }
-                if (!valid) continue;
-
-                auto [satisfiable, assignment] = sat.solve();
-                if (!satisfiable) continue;
-
-                for (int v = 0; v < n; v++)
-                    if (has_single_bit(colors[v])) cout << countr_zero(colors[v]) + 1 << " ";
-                    else cout << options[v][assignment[id[v]]] + 1 << " ";
-                exit(0);
-            }
+        for (int i = 0; i < k; i++) {
+            int v = managers[i];
+            auto mask = 1U << ((assign >> i) & 1);
+            colors[v] &= mask;
+            for (int u : adj_list[v]) colors[u] &= ~mask;
         }
+        if (find(colors.begin(), colors.end(), 0) != colors.end()) continue;
+
+        TwoSATSystem sat(n);
+        for (int v = 0; v < n; v++)
+            if (has_single_bit(colors[v])) sat.assign(~v);
+
+        for (auto [u, v] : edges)
+            for (auto mask = colors[u] & colors[v]; mask; mask &= mask - 1) {
+                int c = countr_zero(mask);
+                sat.add_clause(c == countr_zero(colors[u]) ? u : ~u, c == countr_zero(colors[v]) ? v : ~v);
+            }
+
+        auto [satisfiable, assignment] = sat.solve();
+        if (!satisfiable) continue;
+
+        for (int v = 0; v < n; v++) cout << (assignment[v] ? bit_width(colors[v]) : countr_zero(colors[v]) + 1) << " ";
+        exit(0);
+    }
     cout << "Impossible";
 }

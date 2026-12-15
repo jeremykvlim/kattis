@@ -1,31 +1,6 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-template <typename I>
-void balanced_shuffle(I l, I r) {
-    if (l == r) return;
-
-    using T = typename iterator_traits<I>::value_type;
-
-    unordered_map<T, int> freq;
-    for (auto it = l; it < r; it++) freq[*it]++;
-
-    priority_queue pq([](const auto &t1, const auto &t2) -> bool { return get<4>(t1) != get<4>(t2) ? get<4>(t1) > get<4>(t2) : get<0>(t1) > get<0>(t2); },
-                      vector<tuple<T, int, int, double, double>>());
-    
-    int n = distance(l, r);
-    for (auto [e, f] : freq) pq.emplace(e, f, 0, (double) n / f, 0);
-
-    for (auto it = l; it < r; it++) {
-        auto [e, f, count, step, next_pos] = pq.top();
-        pq.pop();
-
-        *it = e;
-
-        if (f > ++count) pq.emplace(e, f, count, step, next_pos + step);
-    }
-}
-
 int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
@@ -35,7 +10,7 @@ int main() {
 
     int t = 0;
     vector<int> exposed;
-    while (n--) {
+    for (int _ = 0; _ < n; _++) {
         int ti;
         cin >> ti;
 
@@ -54,21 +29,33 @@ int main() {
     }
 
     sort(exposed.begin(), exposed.end());
-    for (int i = 0; i < 4; i++) exposed.pop_back();
-    balanced_shuffle(exposed.begin(), exposed.end());
+    for (int _ = 0; _ < 4; _++) exposed.pop_back();
 
-    const int s = 1e6, h = 5e5;
-    int sum = 0;
-    bitset<s> bs;
-    bs[h] = true;
-    for (int e : exposed) {
-        sum += e;
-        bs = (bs << e) | (bs >> e);
+    n -= 4;
+    int sum = accumulate(exposed.begin(), exposed.end(), 0), half = sum / 2, i = 0, pref = 0;
+    for (; i < n && pref + exposed[i] <= half; i++) pref += exposed[i];
+
+    if (pref == half) {
+        cout << max(t, x + 1 + sum - half);
+        exit(0);
     }
 
-    int time = INT_MAX;
-    for (int i = h; i < s; i++)
-        if (bs[i]) time = min(time, max((sum + i - h) / 2, (sum - i + h) / 2) + x + 1);
+    int w = exposed.back();
+    vector<int> dp(2 * w + 1, -1), temp(w + 1, 0);
+    dp[pref - half + w] = i;
+    for (; i < n; i++) {
+        for (int j = w - 1; j >= 0; j--) dp[j + exposed[i]] = max(dp[j + exposed[i]], dp[j]);
 
-    cout << max(t, time);
+        for (int j = 2 * w; j > w; j--) {
+            for (int k = dp[j] - 1; k >= temp[j - w]; k--) dp[j - exposed[k]] = max(dp[j - exposed[k]], k);
+            temp[j - w] = max(0, dp[j]);
+        }
+        if (dp[w] >= 0) break;
+    }
+
+    for (int j = w; ~j; j--)
+        if (~dp[j]) {
+            cout << max(t, x + 1 + sum - half - j + w);
+            exit(0);
+        }
 }
