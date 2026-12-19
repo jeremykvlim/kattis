@@ -127,11 +127,11 @@ struct Matrix {
 
 struct PURQSegmentTree {
     static inline vector<int> a;
-    static inline int n, size;
+    static inline int size, block_size;
 
     struct Monoid {
         static inline int p;
-        static inline array<vector<unsigned long long>, 2> U, V;
+        static inline array<array<unsigned long long, 11>, 2> U, V;
 
         Matrix<unsigned long long> M;
 
@@ -140,25 +140,30 @@ struct PURQSegmentTree {
 
         Monoid(const Monoid &monoid) {
             if (p <= 1) M = monoid.M;
-            else if (p & 1) {
-                auto M_T = monoid.M.transpose();
-                for (int i = 0; i < 2; i++) V[i] = M_T * V[i];
-            }
+            else if (p & 1)
+                for (auto &v : V) {
+                    array<unsigned long long, 11> temp{};
+                    for (int i = 0; i < 11; i++)
+                        if (v[i])
+                            for (int j = 0; j < 11; j++) temp[j] += monoid.M[i][j] * v[i];
+                    v = temp;
+                }
         }
 
         auto & operator=(const Monoid &monoid) {
-            if (p > 1) {
+            if (p <= 1) M = monoid.M;
+            else {
                 p >>= 1;
                 for (int i = 0; i <= 10; i++)
                     for (int j = 0; j <= 10; j++) M[i][j] += U[0][i] * V[0][j] - U[1][i] * V[1][j];
-            } else M = monoid.M;
+            }
 
             return *this;
         }
 
         auto & operator=(int v) {
             if (p < 0) {
-                for (int i = v * size + 1; i <= min((int) a.size() - 1, (v + 1) * size); i++) {
+                for (int i = v * block_size + 1; i <= min((int) a.size() - 1, (v + 1) * block_size); i++) {
                     int r = a[i];
                     for (int c = 0; c <= 10; c++) {
                         auto temp = exchange(M[r][c], M[10][c]);
@@ -169,7 +174,7 @@ struct PURQSegmentTree {
                 return *this;
             }
 
-            int k = v / 10, b = (k - 1) / size;
+            int k = v / 10, b = (k - 1) / block_size;
             for (int i = 0; i < 2; i++) {
                 fill(U[i].begin(), U[i].end(), 0);
                 fill(V[i].begin(), V[i].end(), 0);
@@ -177,7 +182,7 @@ struct PURQSegmentTree {
             U[0][v % 10] = U[0][10] = U[1][a[k]] = U[1][10] = V[0][10] = V[1][10] = 1;
             V[0][v % 10] = V[1][a[k]] = -1;
 
-            for (int i = k + 1; i <= min((int) a.size() - 1, (b + 1) * size); i++) {
+            for (int i = k + 1; i <= min((int) a.size() - 1, (b + 1) * block_size); i++) {
                 int c = a[i];
                 for (int r = 0; r < 2; r++) {
                     auto temp = exchange(U[r][c], U[r][10]);
@@ -185,7 +190,7 @@ struct PURQSegmentTree {
                 }
             }
 
-            for (int i = k - 1; i > b * size; i--) {
+            for (int i = k - 1; i > b * block_size; i--) {
                 int c = a[i];
                 for (int r = 0; r < 2; r++) {
                     auto temp = V[r][c];
@@ -197,44 +202,68 @@ struct PURQSegmentTree {
                 for (int j = 0; j <= 10; j++) M[i][j] += U[0][i] * V[0][j] - U[1][i] * V[1][j];
 
             a[k] = v % 10;
-            p = b + n;
+            p = b + size;
             return *this;
         }
 
-        auto & operator+=(const Monoid &monoid) {
-            if (p > 1) {
-                if (!(p & 1))
-                    for (int i = 0; i < 2; i++) U[i] = monoid.M * U[i];
-                return *this;
+        void merge(const Monoid &ml, const Monoid &mr) {
+            if (p <= 1) {
+                M = mr.M * ml.M;
+                return;
             }
 
-            M = monoid.M * M;
-            return *this;
+            if (p & 1) {
+                for (auto &v : V) {
+                    array<unsigned long long, 11> temp{};
+                    for (int i = 0; i < 11; i++)
+                        if (v[i])
+                            for (int j = 0; j < 11; j++) temp[j] += ml.M[i][j] * v[i];
+                    v = temp;
+                }
+            } else {
+                for (auto &u : U) {
+                    array<unsigned long long, 11> temp{};
+                    for (int i = 0; i < 11; i++)
+                        for (int j = 0; j < 11; j++) temp[i] += mr.M[i][j] * u[j];
+                    u = temp;
+                }
+            }
+
+            for (int i = 0; i < 11; i++)
+                for (int j = 0; j < 11; j++) M[i][j] += U[0][i] * V[0][j] - U[1][i] * V[1][j];
+            p >>= 1;
         }
 
-        friend auto operator+(Monoid ml, const Monoid &mr) {
-            ml += mr;
-            return ml;
+        friend Monoid operator+(const Monoid &ml, const Monoid &mr) {
+            Monoid m;
+            m.merge(ml, mr);
+            return m;
         }
     };
 
+    int n;
     vector<Monoid> ST;
 
     void pull(int i) {
-        ST[i] = ST[i << 1] + ST[i << 1 | 1];
+        ST[i].merge(ST[i << 1], ST[i << 1 | 1]);
     }
 
     void build() {
-        for (int i = n - 1; i; i--) pull(i);
+        for (int i = size - 1; i; i--) pull(i);
+    }
+
+    void apply(int i, const int &v) {
+        ST[i] = v;
     }
 
     void point_update(int i, const int &v) {
-        for (ST[i += n] = v; i > 1; i >>= 1) pull(i >> 1);
+        i += size;
+        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
     }
 
-    Monoid range_query(int l, int r) {
+    Monoid range_query(int l, int r) const {
         Monoid ml, mr;
-        for (l += n, r += n; l < r; l >>= 1, r >>= 1) {
+        for (l += size, r += size; l < r; l >>= 1, r >>= 1) {
             if (l & 1) ml = ml + ST[l++];
             if (r & 1) mr = ST[--r] + mr;
         }
@@ -242,21 +271,18 @@ struct PURQSegmentTree {
         return ml + mr;
     }
 
-    auto & operator[](int i) {
-        return ST[i];
+    const Monoid & root_query() const {
+        return ST[1];
     }
 
-    PURQSegmentTree(int m, const vector<int> &arr, int s) : ST(2 * m) {
+    PURQSegmentTree(int m, const vector<int> &arr, int s) : n(m) {
+        size = bit_ceil((unsigned) n);
+        ST.resize(2 * size);
         a = arr;
-        n = m;
-        size = s;
+        block_size = s;
 
-        for (int i = 0; i < 2; i++) {
-            Monoid::U[i].resize(11);
-            Monoid::V[i].resize(11);
-        }
         Monoid::p = -1;
-        for (int i = 0; i < m; i++) ST[i + m] = i;
+        for (int i = 0; i < n; i++) apply(i + size, i);
         Monoid::p = 0;
         build();
     }
@@ -273,13 +299,13 @@ int main() {
     for (int i = 1; i <= n; i++) cin >> a[i];
 
     int size = ceil(sqrt(n)), blocks = (n + size - 1) / size;
-    PURQSegmentTree st(bit_ceil((unsigned) blocks), a, size);
-    cout << st[1].M[10][10] << "\n";
+    PURQSegmentTree st(blocks, a, size);
+    cout << st.root_query().M[10][10] << "\n";
     while (q--) {
         int i, v;
         cin >> i >> v;
 
         if (st.a[i] != v) st.point_update((i - 1) / size, 10 * i + v);
-        cout << st[1].M[10][10] << "\n";
+        cout << st.root_query().M[10][10] << "\n";
     }
 }

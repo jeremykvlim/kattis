@@ -197,31 +197,44 @@ struct PURQSegmentTree {
             return *this;
         }
 
-        auto & operator+=(const Monoid &monoid) {
-            value = max(value, monoid.value);
-            return *this;
+        void merge(const Monoid &ml, const Monoid &mr) {
+            value = max(ml.value, mr.value);
         }
 
-        friend auto operator+(Monoid ml, const Monoid &mr) {
-            ml += mr;
-            return ml;
+        friend Monoid operator+(const Monoid &ml, const Monoid &mr) {
+            Monoid m;
+            m.merge(ml, mr);
+            return m;
         }
     };
 
-    int n;
+    int n, size;
     vector<Monoid> ST;
 
     void pull(int i) {
-        ST[i] = ST[i << 1] + ST[i << 1 | 1];
+        ST[i].merge(ST[i << 1], ST[i << 1 | 1]);
+    }
+
+    void build() {
+        for (int i = size - 1; i; i--) pull(i);
+    }
+
+    void apply(int i, const int &v) {
+        ST[i] = v;
     }
 
     void point_update(int i, const int &v) {
-        for (ST[i += n] = v; i > 1; i >>= 1) pull(i >> 1);
+        i += size;
+        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
     }
 
-    Monoid range_query(int l, int r) {
+    const Monoid & point_query(int i) const {
+        return ST[i + size];
+    }
+
+    Monoid range_query(int l, int r) const {
         Monoid ml, mr;
-        for (l += n, r += n; l < r; l >>= 1, r >>= 1) {
+        for (l += size, r += size; l < r; l >>= 1, r >>= 1) {
             if (l & 1) ml = ml + ST[l++];
             if (r & 1) mr = ST[--r] + mr;
         }
@@ -229,11 +242,80 @@ struct PURQSegmentTree {
         return ml + mr;
     }
 
-    auto & operator[](int i) {
-        return ST[i];
+    Monoid prefix_query(int r) const {
+        return range_query(0, r);
     }
 
-    PURQSegmentTree(int n) : n(n), ST(2 * n) {}
+    Monoid suffix_query(int l) const {
+        return range_query(l, n);
+    }
+
+    const Monoid & root_query() const {
+        return ST[1];
+    }
+
+    template <typename F>
+    pair<int, Monoid> max_right(int l, F valid) const {
+        if (l == n) return {n, {}};
+
+        l += size;
+
+        Monoid monoid;
+        do {
+            for (; !(l & 1); l >>= 1);
+
+            auto m = monoid + ST[l];
+            if (!valid(m)) {
+                while (l < size) {
+                    l <<= 1;
+
+                    m = monoid + ST[l];
+                    if (valid(m)) {
+                        monoid = m;
+                        l++;
+                    }
+                }
+                return {l - size, monoid};
+            }
+
+            monoid = m;
+            l++;
+        } while ((l & -l) != l);
+
+        return {n, monoid};
+    }
+
+    template <typename F>
+    pair<int, Monoid> min_left(int r, F valid) const {
+        if (!r) return {0, {}};
+
+        r += size;
+
+        Monoid monoid;
+        do {
+            for (r--; r > 1 && (r & 1); r >>= 1);
+
+            auto m = ST[r] + monoid;
+            if (!valid(m)) {
+                while (r < size) {
+                    r = r << 1 | 1;
+
+                    m = ST[r] + monoid;
+                    if (valid(m)) {
+                        monoid = m;
+                        r--;
+                    }
+                }
+                return {r + 1 - size, monoid};
+            }
+
+            monoid = m;
+        } while ((r & -r) != r);
+
+        return {0, monoid};
+    }
+
+    PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {}
 };
 
 int main() {
@@ -268,7 +350,7 @@ int main() {
     for (auto &[q, t, i] : queries)
         if (q == 1) t = lower_bound(deduped.begin(), deduped.end(), make_pair(t, i)) - deduped.begin();
 
-    vector<int> count(n + 1), l1(n + 1, n), r1(n + 1, -1), l2(n + 1), r2(n + 1), seen(n);
+    vector<int> count(n + 1, 0), l1(n + 1, n), r1(n + 1, -1), l2(n + 1), r2(n + 1), seen(n);
     HierarchicalBitset active(deduped.size());
     for (int k = 0; k < deduped.size(); k++) {
         auto [t, i] = deduped[k];
@@ -337,7 +419,7 @@ int main() {
             if (count[t] < 2 ||
                 fw_l2.prefix_sum(l1[t]) ||
                 fw_r2.range_sum_query(r1[t] + 1, n) > 0 ||
-                l1[t] && st.range_query(0, l1[t]).value > r1[t] + 1) {
+                l1[t] && st.prefix_query(l1[t]).value > r1[t] + 1) {
                 cout << "-1\n";
                 continue;
             }

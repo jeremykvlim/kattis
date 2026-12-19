@@ -3,87 +3,140 @@ using namespace std;
 
 struct PURQSegmentTree {
     struct Monoid {
-        array<int, 3> vals;
+        array<array<int, 32>, 3> pos;
 
-        Monoid() : vals{0, 0, 0} {}
+        Monoid() : pos{} {}
 
-        auto & operator=(const int &v) {
-            vals = {v, v, v};
+        auto & operator+=(const pair<int, array<int, 3>> &v) {
+            auto &[a, p] = v;
+            array<int, 32> parity;
+            for (int b = 0; b < 32; b++) parity[b] = (a >> b) & 1;
+
+            for (int k = 0; k < 3 && p[k]; k++)
+                for (int b = 0; b < 32; b++) pos[k][b] = max(pos[k][b], p[k] & -parity[b]);
             return *this;
         }
 
-        auto & operator+=(const int &v) {
-            vals[0] |= v;
-            vals[1] |= v;
-            vals[2] |= v;
-            return *this;
+        void merge(const Monoid &ml, const Monoid &mr) {
+            for (int k = 0; k < 3; k++)
+                for (int b = 0; b < 32; b++) pos[k][b] = max(ml.pos[k][b], mr.pos[k][b]);
         }
 
-        auto & operator+=(const Monoid &monoid) {
-            vals[0] |= monoid.vals[0];
-            vals[1] |= monoid.vals[1];
-            vals[2] |= monoid.vals[2];
-            return *this;
-        }
-
-        friend auto operator+(Monoid ml, const Monoid &mr) {
-            ml += mr;
-            return ml;
+        friend Monoid operator+(const Monoid &ml, const Monoid &mr) {
+            Monoid m;
+            m.merge(ml, mr);
+            return m;
         }
     };
 
-    int n;
+    int n, size;
     vector<Monoid> ST;
-    vector<bool> visited;
-    stack<int> undo;
 
     void pull(int i) {
-        ST[i] = ST[i << 1] + ST[i << 1 | 1];
+        ST[i].merge(ST[i << 1], ST[i << 1 | 1]);
     }
 
-    void visit(int i) {
-        if (!visited[i]) {
-            visited[i] = true;
-            undo.emplace(i);
-        }
+    void build() {
+        for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const int &v, int k) {
-        visit(i);
-        ST[i].vals[k] |= v;
+    void apply(int i, const pair<int, array<int, 3>> &v) {
+        ST[i] += v;
     }
 
-    void point_update(int i, const int &v, int k) {
-        for (apply(i += n, v, k); i > 1; i >>= 1) {
-            int p = i >> 1;
-            visit(p);
-            pull(p);
-        }
+    void point_update(int i, const pair<int, array<int, 3>> &v) {
+        i += size;
+        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
     }
 
-    Monoid range_query(int l, int r) {
+    const Monoid & point_query(int i) const {
+        return ST[i + size];
+    }
+
+    Monoid range_query(int l, int r) const {
         Monoid ml, mr;
-        for (l += n, r += n; l < r; l >>= 1, r >>= 1) {
+        for (l += size, r += size; l < r; l >>= 1, r >>= 1) {
             if (l & 1) ml = ml + ST[l++];
             if (r & 1) mr = ST[--r] + mr;
         }
+
         return ml + mr;
     }
 
-    auto & operator[](int i) {
-        return ST[i];
+    Monoid prefix_query(int r) const {
+        return range_query(0, r);
     }
 
-    PURQSegmentTree(int n) : n(n), ST(2 * n), visited(2 * n, false) {}
-
-    void reset() {
-        while (!undo.empty()) {
-            int i = undo.top();
-            ST[i] = Monoid();
-            visited[i] = false;
-            undo.pop();
-        }
+    Monoid suffix_query(int l) const {
+        return range_query(l, n);
     }
+
+    const Monoid & root_query() const {
+        return ST[1];
+    }
+
+    template <typename F>
+    pair<int, Monoid> max_right(int l, F valid) const {
+        if (l == n) return {n, {}};
+
+        l += size;
+
+        Monoid monoid;
+        do {
+            for (; !(l & 1); l >>= 1);
+
+            auto m = monoid + ST[l];
+            if (!valid(m)) {
+                while (l < size) {
+                    l <<= 1;
+
+                    m = monoid + ST[l];
+                    if (valid(m)) {
+                        monoid = m;
+                        l++;
+                    }
+                }
+                return {l - size, monoid};
+            }
+
+            monoid = m;
+            l++;
+        } while ((l & -l) != l);
+
+        return {n, monoid};
+    }
+
+    template <typename F>
+    pair<int, Monoid> min_left(int r, F valid) const {
+        if (!r) return {0, {}};
+
+        r += size;
+
+        Monoid monoid;
+        do {
+            for (r--; r > 1 && (r & 1); r >>= 1);
+
+            auto m = ST[r] + monoid;
+            if (!valid(m)) {
+                while (r < size) {
+                    r = r << 1 | 1;
+
+                    m = ST[r] + monoid;
+                    if (valid(m)) {
+                        monoid = m;
+                        r--;
+                    }
+                }
+                return {r + 1 - size, monoid};
+            }
+
+            monoid = m;
+        } while ((r & -r) != r);
+
+        return {0, monoid};
+    }
+
+    PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {}
 };
 
 template <typename T>
@@ -187,67 +240,45 @@ int main() {
         auto deduped = a;
         sort(deduped.begin(), deduped.end());
         deduped.erase(unique(deduped.begin(), deduped.end()), deduped.end());
-        for (int i = 0; i < n; i++) a[i] = lower_bound(deduped.begin(), deduped.end(), a[i]) - deduped.begin();
+        for (int &ai : a) ai = lower_bound(deduped.begin(), deduped.end(), ai) - deduped.begin();
 
         WaveletMatrix<int> wm(n, a);
         vector<array<int, 3>> OR(q, {0, 0, 0});
-        vector<array<int, 6>> sweep;
+        vector<vector<array<int, 4>>> queries(n + 1);
         for (int i = 0; i < q; i++) {
             int l, r, u, v;
             cin >> l >> r >> u >> v;
-            u--;
-            v--;
 
-            auto [val1, o1, len1, pos1] = wm.quantile(l - 1, r, u);
-            auto [val2, o2, len2, pos2] = wm.quantile(l - 1, r, v);
-            if (val1 == val2) {
-                for (int j = 0; j < min(3, v - u + 1); j++) OR[i][j] |= deduped[val1];
+            auto [x, o1, len1, _] = wm.quantile(l - 1, r, u - 1);
+            auto [y, o2, len2, __] = wm.quantile(l - 1, r, v - 1);
+            if (x == y) {
+                for (int j = 0; j < min(3, v - u + 1); j++) OR[i][j] |= deduped[x];
                 continue;
             }
-            for (int j = 0; j < min(3, len1 - o1); j++) OR[i][j] |= deduped[val1];
-            for (int j = 0; j < min(3, o2 + 1); j++) OR[i][j] |= deduped[val2];
-            if (val1 + 1 < val2) sweep.push_back({l - 1, r - 1, val1 + 1, val2 - 1, -(i + 1)});
+            for (int j = 0; j < min(3, len1 - o1); j++) OR[i][j] |= deduped[x];
+            for (int j = 0; j < min(3, o2 + 1); j++) OR[i][j] |= deduped[y];
+            if (x + 1 < y) queries[r].push_back({l, x + 1, y, i});
         }
 
-        int m = deduped.size();
-        vector<int> prev0(m, -1), prev1(m, -1), prev2(m, -1);
-        for (int i = 0; i < n; i++) {
-            int ai = a[i];
-            prev2[ai] = prev1[ai];
-            prev1[ai] = prev0[ai];
-            prev0[ai] = i;
+        int m = deduped.size(), size = 100;
+        vector<array<int, 3>> p(m, {0, 0, 0});
+        PURQSegmentTree st((m + size - 1) / size);
+        for (int r = 1; r <= n; r++) {
+            int z = a[r - 1];
+            st.point_update(z / size, {deduped[z], p[z] = {r, p[z][0], p[z][1]}});
+            for (auto [l, x, y, i] : queries[r]) {
+                auto add = [&](int z) {
+                    for (int k = 0; k < 3 && p[z][k] >= l; k++) OR[i][k] |= deduped[z];
+                };
+                while (x < y && x % size) add(x++);
+                while (x < y && y % size) add(--y);
+                if (x == y) continue;
 
-            sweep.push_back({i, i, ai, deduped[ai], 0});
-            if (~prev1[ai]) sweep.push_back({prev1[ai], i, ai, deduped[ai], 1});
-            if (~prev2[ai]) sweep.push_back({prev2[ai], i, ai, deduped[ai], 2});
-        }
-        sort(sweep.begin(), sweep.end(), [&](const auto &a1, const auto &a2) { return a1[0] != a2[0] ? a1[0] > a2[0] : (a1[1] != a2[1] ? a1[1] < a2[1] : a1[4] > a2[4]); });
-        for (int i = 0; i < sweep.size(); i++) sweep[i][5] = i;
-
-        PURQSegmentTree st(m);
-        auto dnc = [&](auto &&self, int l, int r) -> void {
-            if (l + 1 == r) return;
-
-            int mid = l + (r - l) / 2;
-            self(self, l, mid);
-            self(self, mid, r);
-
-            stable_sort(sweep.begin() + l, sweep.begin() + r, [&](const auto &a1, const auto &a2) { return a1[1] < a2[1]; });
-            for (int i = l; i < r; i++) {
-                auto [_, __, u, v, k, pos] = sweep[i];
-                if (k >= 0 && pos < mid) st.point_update(u, v, k);
-                else if (k < 0 && pos >= mid) {
-                    auto vals = st.range_query(u, v + 1).vals;
-                    OR[-(k + 1)][0] |= vals[0];
-                    OR[-(k + 1)][1] |= vals[1];
-                    OR[-(k + 1)][2] |= vals[2];
-                }
+                auto pos = st.range_query(x / size, y / size).pos;
+                for (int k = 0; k < 3; k++)
+                    for (int b = 0; b < 30; b++) OR[i][k] |= (pos[k][b] >= l) << b;
             }
-
-            st.reset();
-        };
-        dnc(dnc, 0, sweep.size());
-
+        }
         for (auto [ft1, ft2, ft3] : OR) cout << (long long) ft1 + ft2 + ft3 << "\n";
     }
 }

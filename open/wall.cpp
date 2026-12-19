@@ -481,43 +481,52 @@ struct PURQSegmentTree {
 
         Monoid() : size(0), pref(0), suff(0), product(1) {}
 
-        auto & operator=(const int &v) {
+        auto & operator+=(const int &v) {
             pref = suff = (product += v);
             return *this;
         }
 
-        friend auto operator+(const Monoid &ml, const Monoid &mr) {
-            Monoid monoid;
-            monoid.size = ml.size + mr.size;
-            monoid.pref = ml.pref * p2[mr.size] + mr.pref * ml.product;
-            monoid.suff = ml.suff * mr.product + mr.suff * p2[ml.size];
-            monoid.product = ml.product * mr.product;
-            return monoid;
+        void merge(const Monoid &ml, const Monoid &mr) {
+            size = ml.size + mr.size;
+            pref = ml.pref * p2[mr.size] + mr.pref * ml.product;
+            suff = ml.suff * mr.product + mr.suff * p2[ml.size];
+            product = ml.product * mr.product;
+        }
+
+        friend Monoid operator+(const Monoid &ml, const Monoid &mr) {
+            Monoid m;
+            m.merge(ml, mr);
+            return m;
         }
     };
 
-    int n;
+    int n, size;
     vector<Monoid> ST;
 
     void pull(int i) {
-        ST[i] = ST[i << 1] + ST[i << 1 | 1];
+        ST[i].merge(ST[i << 1], ST[i << 1 | 1]);
     }
 
     void build() {
-        for (int i = n - 1; i; i--) pull(i);
+        for (int i = size - 1; i; i--) pull(i);
+    }
+
+    void apply(int i, const int &v) {
+        ST[i] += v;
     }
 
     void point_update(int i, const int &v) {
-        for (ST[i += n] = v; i > 1; i >>= 1) pull(i >> 1);
+        i += size;
+        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
     }
 
-    auto & operator[](int i) {
-        return ST[i];
+    const Monoid & point_query(int i) const {
+        return ST[i + size];
     }
 
-    Monoid range_query(int l, int r) {
+    Monoid range_query(int l, int r) const {
         Monoid ml, mr;
-        for (l += n, r += n; l < r; l >>= 1, r >>= 1) {
+        for (l += size, r += size; l < r; l >>= 1, r >>= 1) {
             if (l & 1) ml = ml + ST[l++];
             if (r & 1) mr = ST[--r] + mr;
         }
@@ -525,12 +534,85 @@ struct PURQSegmentTree {
         return ml + mr;
     }
 
-    PURQSegmentTree(int n, int m) : n(n), ST(2 * n) {
-        p2.resize(m + 1, 1);
-        for (int i = 0; i < m; i++) {
+    Monoid prefix_query(int r) const {
+        return range_query(0, r);
+    }
+
+    Monoid suffix_query(int l) const {
+        return range_query(l, n);
+    }
+
+    const Monoid & root_query() const {
+        return ST[1];
+    }
+
+    template <typename F>
+    pair<int, Monoid> max_right(int l, F valid) const {
+        if (l == n) return {n, {}};
+
+        l += size;
+
+        Monoid monoid;
+        do {
+            for (; !(l & 1); l >>= 1);
+
+            auto m = monoid + ST[l];
+            if (!valid(m)) {
+                while (l < size) {
+                    l <<= 1;
+
+                    m = monoid + ST[l];
+                    if (valid(m)) {
+                        monoid = m;
+                        l++;
+                    }
+                }
+                return {l - size, monoid};
+            }
+
+            monoid = m;
+            l++;
+        } while ((l & -l) != l);
+
+        return {n, monoid};
+    }
+
+    template <typename F>
+    pair<int, Monoid> min_left(int r, F valid) const {
+        if (!r) return {0, {}};
+
+        r += size;
+
+        Monoid monoid;
+        do {
+            for (r--; r > 1 && (r & 1); r >>= 1);
+
+            auto m = ST[r] + monoid;
+            if (!valid(m)) {
+                while (r < size) {
+                    r = r << 1 | 1;
+
+                    m = ST[r] + monoid;
+                    if (valid(m)) {
+                        monoid = m;
+                        r--;
+                    }
+                }
+                return {r + 1 - size, monoid};
+            }
+
+            monoid = m;
+        } while ((r & -r) != r);
+
+        return {0, monoid};
+    }
+
+    PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {
+        p2.resize(n + 1, 1);
+        for (int i = 0; i < n; i++) {
             p2[i + 1] = p2[i] * 2;
-            ST[i + n].size = 1;
-            ST[i + n].product = 0;
+            ST[i + size].size = 1;
+            ST[i + size].product = 0;
         }
         build();
     }
@@ -547,7 +629,7 @@ int main() {
     for (int &ai : a) cin >> ai;
     for (int &bi : b) cin >> bi;
 
-    PURQSegmentTree st(bit_ceil((unsigned) n), n);
+    PURQSegmentTree st(n);
     modint sum = 0;
     vector<int> c(2 * n), indices(2 * n);
     for (int i = 0; i < n; i++) {
@@ -559,7 +641,7 @@ int main() {
     sort(indices.begin(), indices.end(), [&](int i, int j) { return c[i] < c[j]; });
 
     for (int i = 0; i < 2 * n; i++) {
-        sum -= (st.p2[n] * n + st[1].product * n - st[1].pref - st[1].suff) * (c[indices[i]] - (!i ? 0 : c[indices[i - 1]]));
+        sum -= (st.p2[n] * n + st.root_query().product * n - st.root_query().pref - st.root_query().suff) * (c[indices[i]] - (!i ? 0 : c[indices[i - 1]]));
         st.point_update(indices[i] / 2, 1);
     }
     cout << -sum;

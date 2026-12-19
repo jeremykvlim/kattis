@@ -5,47 +5,46 @@ struct RURQSegmentTree {
     struct Monoid {
         long long value, freq;
 
-        Monoid() : value(0), freq(0) {}
+        Monoid() : value(LLONG_MIN), freq(0) {}
 
         auto & operator=(const int &v) {
+            value = 0;
             freq = v;
             return *this;
         }
 
-        auto & operator+=(const int &v) {
-            value += v;
+        auto & operator+=(const long long &v) {
+            if (value != LLONG_MIN) value += v;
             return *this;
         }
 
-        auto & operator+=(const Monoid &monoid) {
-            if (value > monoid.value) return *this;
-            else if (value < monoid.value) return *this = monoid;
-            else freq += monoid.freq;
-
-            return *this;
+        void merge(const Monoid &ml, const Monoid &mr) {
+            value = max(ml.value, mr.value);
+            freq = (ml.value == value ? ml.freq : 0) + (mr.value == value ? mr.freq : 0);
         }
 
-        friend auto operator+(Monoid ml, const Monoid &mr) {
-            ml += mr;
-            return ml;
+        friend Monoid operator+(const Monoid &ml, const Monoid &mr) {
+            Monoid m;
+            m.merge(ml, mr);
+            return m;
         }
     };
 
-    int n, h;
+    int n, size, h;
     vector<Monoid> ST;
-    vector<int> lazy;
+    vector<long long> lazy;
 
     void pull(int i) {
-        ST[i] = ST[i << 1] + ST[i << 1 | 1];
+        ST[i].merge(ST[i << 1], ST[i << 1 | 1]);
     }
 
     void build() {
-        for (int i = n - 1; i; i--) pull(i);
+        for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const int &v) {
+    void apply(int i, const long long &v) {
         ST[i] += v;
-        if (i < n) lazy[i] += v;
+        if (i < size) lazy[i] += v;
     }
 
     void push(int i) {
@@ -70,9 +69,22 @@ struct RURQSegmentTree {
         }
     }
 
-    void range_update(int l, int r, const int &v) {
-        l += n;
-        r += n;
+    void point_update(int i, const long long &v) {
+        i += size;
+        for (int b = h; b; b--) push(i >> b);
+        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
+    }
+
+    const Monoid & point_query(int i) {
+        i += size;
+        for (int b = h; b; b--) push(i >> b);
+        return ST[i];
+    }
+
+    void range_update(int l, int r, const long long &v) {
+        if (l >= r) return;
+        l += size;
+        r += size;
         push_down(l, r);
 
         int temp_l = l, temp_r = r;
@@ -85,8 +97,9 @@ struct RURQSegmentTree {
     }
 
     Monoid range_query(int l, int r) {
-        l += n;
-        r += n;
+        if (l >= r) return {};
+        l += size;
+        r += size;
         push_down(l, r);
 
         Monoid ml, mr;
@@ -98,12 +111,85 @@ struct RURQSegmentTree {
         return ml + mr;
     }
 
-    auto & operator[](int i) {
-        return ST[i];
+    Monoid prefix_query(int r) {
+        return range_query(0, r);
     }
 
-    RURQSegmentTree(int n, const vector<int> &a) : n(n), h(__lg(n)), ST(2 * n), lazy(n, 0) {
-        for (int i = 0; i < a.size(); i++) ST[i + n] = a[i];
+    Monoid suffix_query(int l) {
+        return range_query(l, n);
+    }
+
+    const Monoid & root_query() const {
+        return ST[1];
+    }
+
+    template <typename F>
+    pair<int, Monoid> max_right(int l, F valid) {
+        if (l == n) return {n, {}};
+
+        l += size;
+        for (int b = h; b; b--) push(l >> b);
+
+        Monoid monoid;
+        do {
+            for (; !(l & 1); l >>= 1);
+
+            auto m = monoid + ST[l];
+            if (!valid(m)) {
+                while (l < size) {
+                    push(l);
+                    l <<= 1;
+
+                    m = monoid + ST[l];
+                    if (valid(m)) {
+                        monoid = m;
+                        l++;
+                    }
+                }
+                return {l - size, monoid};
+            }
+
+            monoid = m;
+            l++;
+        } while ((l & -l) != l);
+
+        return {n, monoid};
+    }
+
+    template <typename F>
+    pair<int, Monoid> min_left(int r, F valid) {
+        if (!r) return {0, {}};
+
+        r += size;
+        for (int b = h; b; b--) push((r - 1) >> b);
+
+        Monoid monoid;
+        do {
+            for (r--; r > 1 && (r & 1); r >>= 1);
+
+            auto m = ST[r] + monoid;
+            if (!valid(m)) {
+                while (r < size) {
+                    push(r);
+                    r = r << 1 | 1;
+
+                    m = ST[r] + monoid;
+                    if (valid(m)) {
+                        monoid = m;
+                        r--;
+                    }
+                }
+                return {r + 1 - size, monoid};
+            }
+
+            monoid = m;
+        } while ((r & -r) != r);
+
+        return {0, monoid};
+    }
+
+    RURQSegmentTree(int n, const vector<int> &a) : n(n), size(bit_ceil((unsigned) n)), h(__lg(size)), ST(2 * size), lazy(size, 0) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
         build();
     }
 };
@@ -140,7 +226,7 @@ int main() {
         sort(sweep.begin(), sweep.end());
         sort(ys.begin(), ys.end());
         ys.erase(unique(ys.begin(), ys.end()), ys.end());
-        vector<int> diff(bit_ceil(ys.size()), 0);
+        vector<int> diff(ys.size() - 1);
         for (int i = 0; i < ys.size() - 1; i++) diff[i] = ys[i + 1] - ys[i];
 
         RURQSegmentTree st(diff.size(), diff);
@@ -151,14 +237,13 @@ int main() {
             auto search = [&](int y) {
                 return lower_bound(ys.begin(), ys.end(), y) - ys.begin();
             };
-            for (; i < sweep.size() && sweep[i][0] == x; i++)
-                st.range_update(search(sweep[i][1]), search(sweep[i][2]), sweep[i][3]);
+            for (; i < sweep.size() && sweep[i][0] == x; i++) st.range_update(search(sweep[i][1]), search(sweep[i][2]), sweep[i][3]);
 
-            if (coverage < st[1].value) {
-                coverage = st[1].value;
+            if (coverage < st.root_query().value) {
+                coverage = st.root_query().value;
                 area = 0;
             }
-            if (coverage == st[1].value && i < sweep.size()) area += (sweep[i][0] - x) * st[1].freq;
+            if (coverage == st.root_query().value && i < sweep.size()) area += (sweep[i][0] - x) * st.root_query().freq;
         }
         cout << coverage << " " << area << "\n";
     }

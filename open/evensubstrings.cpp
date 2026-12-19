@@ -13,7 +13,7 @@ void fast_walsh_hadamard_transform(int n, vector<T> &v) {
 }
 
 struct PURQSegmentTree {
-    static inline vector<vector<int>> indices;
+    static inline array<array<int, 64>, 64> signs;
 
     struct Monoid {
         array<int, 64> count;
@@ -23,42 +23,49 @@ struct PURQSegmentTree {
 
         auto & operator=(const char &c) {
             mask = 1 << (c - 'a');
-            count.fill(1);
-            for (int m : indices[mask]) count[m] = -1;
+            count = signs[mask];
             return *this;
         }
 
-        auto & operator+=(const Monoid &monoid) {
-            for (int m = 0; m < 64; m++) count[m] += monoid.count[m];
-            for (int m : indices[mask]) count[m] -= 2 * monoid.count[m];
-            mask ^= monoid.mask;
-            return *this;
+        void merge(const Monoid &ml, const Monoid &mr) {
+            for (int m = 0; m < 64; m++) count[m] = ml.count[m] + signs[ml.mask][m] * mr.count[m];
+            mask = ml.mask ^ mr.mask;
         }
 
-        friend auto operator+(Monoid ml, const Monoid &mr) {
-            ml += mr;
-            return ml;
+        friend Monoid operator+(const Monoid &ml, const Monoid &mr) {
+            Monoid m;
+            m.merge(ml, mr);
+            return m;
         }
     };
 
-    int n;
+    int n, size;
     vector<Monoid> ST;
 
     void pull(int i) {
-        ST[i] = ST[i << 1] + ST[i << 1 | 1];
+        ST[i].merge(ST[i << 1], ST[i << 1 | 1]);
     }
 
     void build() {
-        for (int i = n - 1; i; i--) pull(i);
+        for (int i = size - 1; i; i--) pull(i);
+    }
+
+    void apply(int i, const char &v) {
+        ST[i] = v;
     }
 
     void point_update(int i, const char &v) {
-        for (ST[i += n] = v; i > 1; i >>= 1) pull(i >> 1);
+        i += size;
+        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
     }
 
-    Monoid range_query(int l, int r) {
+    const Monoid & point_query(int i) const {
+        return ST[i + size];
+    }
+
+    Monoid range_query(int l, int r) const {
         Monoid ml, mr;
-        for (l += n, r += n; l < r; l >>= 1, r >>= 1) {
+        for (l += size, r += size; l < r; l >>= 1, r >>= 1) {
             if (l & 1) ml = ml + ST[l++];
             if (r & 1) mr = ST[--r] + mr;
         }
@@ -66,22 +73,89 @@ struct PURQSegmentTree {
         return ml + mr;
     }
 
-    auto & operator[](int i) {
-        return ST[i];
+    Monoid prefix_query(int r) const {
+        return range_query(0, r);
     }
 
-    PURQSegmentTree(int n, const string &s) : n(n), ST(2 * n) {
-        indices.assign(64, {});
+    Monoid suffix_query(int l) const {
+        return range_query(l, n);
+    }
+
+    const Monoid & root_query() const {
+        return ST[1];
+    }
+
+    template <typename F>
+    pair<int, Monoid> max_right(int l, F valid) const {
+        if (l == n) return {n, {}};
+
+        l += size;
+
+        Monoid monoid;
+        do {
+            for (; !(l & 1); l >>= 1);
+
+            auto m = monoid + ST[l];
+            if (!valid(m)) {
+                while (l < size) {
+                    l <<= 1;
+
+                    m = monoid + ST[l];
+                    if (valid(m)) {
+                        monoid = m;
+                        l++;
+                    }
+                }
+                return {l - size, monoid};
+            }
+
+            monoid = m;
+            l++;
+        } while ((l & -l) != l);
+
+        return {n, monoid};
+    }
+
+    template <typename F>
+    pair<int, Monoid> min_left(int r, F valid) const {
+        if (!r) return {0, {}};
+
+        r += size;
+
+        Monoid monoid;
+        do {
+            for (r--; r > 1 && (r & 1); r >>= 1);
+
+            auto m = ST[r] + monoid;
+            if (!valid(m)) {
+                while (r < size) {
+                    r = r << 1 | 1;
+
+                    m = ST[r] + monoid;
+                    if (valid(m)) {
+                        monoid = m;
+                        r--;
+                    }
+                }
+                return {r + 1 - size, monoid};
+            }
+
+            monoid = m;
+        } while ((r & -r) != r);
+
+        return {0, monoid};
+    }
+
+    PURQSegmentTree(int n, const string &s) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {
         vector<int> f(64);
         for (int mask = 0; mask < 64; mask++) {
             fill(f.begin(), f.end(), 0);
             f[mask] = 1;
             fast_walsh_hadamard_transform(64, f);
-            for (int m = 0; m < 64; m++)
-                if (f[m] < 0) indices[mask].emplace_back(m);
+            copy(f.begin(), f.end(), signs[mask].begin());
         }
 
-        for (int i = 0; i < s.size(); i++) ST[i + n] = s[i];
+        for (int i = 0; i < s.size(); i++) apply(i + size, s[i]);
         build();
     }
 };

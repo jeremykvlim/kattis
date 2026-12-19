@@ -140,14 +140,14 @@ struct PersistentSegmentTree {
 
         Monoid(int s = 0) : sum(s) {}
 
-        auto & operator+=(const Monoid &monoid) {
-            sum += monoid.sum;
-            return *this;
+        void merge(const Monoid &ml, const Monoid &mr) {
+            sum = ml.sum + mr.sum;
         }
 
-        friend auto operator+(Monoid ml, const Monoid &mr) {
-            ml += mr;
-            return ml;
+        friend Monoid operator+(const Monoid &ml, const Monoid &mr) {
+            Monoid m;
+            m.merge(ml, mr);
+            return m;
         }
     };
 
@@ -176,15 +176,16 @@ struct PersistentSegmentTree {
         else cr = point_update(cr, v, pos, tm, tr);
 
         children.emplace_back(cl, cr);
-        ST.emplace_back(ST[cl] + ST[cr]);
+        ST.emplace_back();
+        ST.back().merge(ST[cl], ST[cr]);
         return ST.size() - 1;
     }
 
-    Monoid range_query(int i, int l, int r) {
+    Monoid range_query(int i, int l, int r) const {
         return range_query(roots[i], l, r, 0, n);
     }
 
-    Monoid range_query(int i, int l, int r, int tl, int tr) {
+    Monoid range_query(int i, int l, int r, int tl, int tr) const {
         if (!i || r <= tl || tr <= l) return {};
         if (l <= tl && tr <= r) return ST[i];
 

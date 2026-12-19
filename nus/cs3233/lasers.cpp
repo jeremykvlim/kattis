@@ -8,39 +8,36 @@ struct RURQSegmentTree {
         Monoid(const pair<int, int> &v = {INT_MIN, INT_MAX}) : value(v.first), i(v.second) {}
 
         auto & operator+=(const int &v) {
-            value += v;
+            if (i != INT_MAX) value += v;
             return *this;
         }
 
-        auto & operator+=(const Monoid &monoid) {
-            if (monoid.value > value || (monoid.value == value && monoid.i < i)) {
-                value = monoid.value;
-                i = monoid.i;
-            }
-            return *this;
+        void merge(const Monoid &ml, const Monoid &mr) {
+            *this = ml.value > mr.value || (ml.value == mr.value && ml.i < mr.i) ? ml : mr;
         }
 
-        friend auto operator+(Monoid ml, const Monoid &mr) {
-            ml += mr;
-            return ml;
+        friend Monoid operator+(const Monoid &ml, const Monoid &mr) {
+            Monoid m;
+            m.merge(ml, mr);
+            return m;
         }
     };
 
-    int n, h;
+    int n, size, h;
     vector<Monoid> ST;
     vector<int> lazy;
 
     void pull(int i) {
-        ST[i] = ST[i << 1] + ST[i << 1 | 1];
+        ST[i].merge(ST[i << 1], ST[i << 1 | 1]);
     }
 
     void build() {
-        for (int i = n - 1; i; i--) pull(i);
+        for (int i = size - 1; i; i--) pull(i);
     }
 
     void apply(int i, const int &v) {
         ST[i] += v;
-        if (i < n) lazy[i] += v;
+        if (i < size) lazy[i] += v;
     }
 
     void push(int i) {
@@ -65,9 +62,22 @@ struct RURQSegmentTree {
         }
     }
 
+    void point_update(int i, const int &v) {
+        i += size;
+        for (int b = h; b; b--) push(i >> b);
+        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
+    }
+
+    const Monoid & point_query(int i) {
+        i += size;
+        for (int b = h; b; b--) push(i >> b);
+        return ST[i];
+    }
+
     void range_update(int l, int r, const int &v) {
-        l += n;
-        r += n;
+        if (l >= r) return;
+        l += size;
+        r += size;
         push_down(l, r);
 
         int temp_l = l, temp_r = r;
@@ -80,8 +90,9 @@ struct RURQSegmentTree {
     }
 
     Monoid range_query(int l, int r) {
-        l += n;
-        r += n;
+        if (l >= r) return {};
+        l += size;
+        r += size;
         push_down(l, r);
 
         Monoid ml, mr;
@@ -93,12 +104,85 @@ struct RURQSegmentTree {
         return ml + mr;
     }
 
-    auto & operator[](int i) {
-        return ST[i];
+    Monoid prefix_query(int r) {
+        return range_query(0, r);
     }
 
-    RURQSegmentTree(int n, const vector<pair<int, int>> &a) : n(n), h(__lg(n)), ST(2 * n), lazy(n, 0) {
-        for (int i = 0; i < a.size(); i++) ST[i + n] = a[i];
+    Monoid suffix_query(int l) {
+        return range_query(l, n);
+    }
+
+    const Monoid & root_query() const {
+        return ST[1];
+    }
+
+    template <typename F>
+    pair<int, Monoid> max_right(int l, F valid) {
+        if (l == n) return {n, {}};
+
+        l += size;
+        for (int b = h; b; b--) push(l >> b);
+
+        Monoid monoid;
+        do {
+            for (; !(l & 1); l >>= 1);
+
+            auto m = monoid + ST[l];
+            if (!valid(m)) {
+                while (l < size) {
+                    push(l);
+                    l <<= 1;
+
+                    m = monoid + ST[l];
+                    if (valid(m)) {
+                        monoid = m;
+                        l++;
+                    }
+                }
+                return {l - size, monoid};
+            }
+
+            monoid = m;
+            l++;
+        } while ((l & -l) != l);
+
+        return {n, monoid};
+    }
+
+    template <typename F>
+    pair<int, Monoid> min_left(int r, F valid) {
+        if (!r) return {0, {}};
+
+        r += size;
+        for (int b = h; b; b--) push((r - 1) >> b);
+
+        Monoid monoid;
+        do {
+            for (r--; r > 1 && (r & 1); r >>= 1);
+
+            auto m = ST[r] + monoid;
+            if (!valid(m)) {
+                while (r < size) {
+                    push(r);
+                    r = r << 1 | 1;
+
+                    m = ST[r] + monoid;
+                    if (valid(m)) {
+                        monoid = m;
+                        r--;
+                    }
+                }
+                return {r + 1 - size, monoid};
+            }
+
+            monoid = m;
+        } while ((r & -r) != r);
+
+        return {0, monoid};
+    }
+
+    RURQSegmentTree(int n, const vector<pair<int, int>> &a) : n(n), size(bit_ceil((unsigned) n)), h(__lg(size)), ST(2 * size), lazy(size, 0) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
         build();
     }
 };
@@ -135,13 +219,12 @@ int main() {
 
         vector<pair<int, int>> a(n);
         for (int i = 0, sum = 0; i < n; i++) a[i] = {sum += count[i], i};
-
-        RURQSegmentTree st1(bit_ceil((unsigned) n), a);
+        RURQSegmentTree st1(n, a);
         int m = -1, cl = -1, cr = -1;
         for (int l = 0; l < n; l++) {
             for (int r : intervals[l]) st1.range_update(0, r + 1, -2);
             if (l + 1 < n) {
-                auto [value, r] = st1.range_query(l + 1, n);
+                auto [value, r] = st1.suffix_query(l + 1);
                 int rows = a[l].first + value;
                 if (m < rows || (rows == m && (cl > l || (cl == l && cr > r)))) {
                     m = rows;
@@ -152,11 +235,10 @@ int main() {
         }
         m /= 2;
 
+        for (int i = 0; i < n; i++) a[i] = {0, i};
+        RURQSegmentTree st2(n, a);
         vector<bool> dir(n, false);
         vector<array<int, 3>> edges(2 * m);
-        for (int i = 0; i < n; i++) a[i] = {0, i};
-        RURQSegmentTree st2(bit_ceil((unsigned) n), a);
-
         for (int i = 0, j = 0; i < n; i++)
             if (p[i] != i) {
                 int l = min(p[i], i) + 1, r = max(p[i], i);
@@ -202,7 +284,7 @@ int main() {
                 if (((u > v) ^ invert[i])) return l <= j && j <= r;
                 else return j < l || r < j;
             };
-            auto [value, i] = st2[1];
+            auto [value, i] = st2.root_query();
             if (value <= m) break;
 
             int l = 2 * m - 1, r = 0;

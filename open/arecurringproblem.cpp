@@ -11,8 +11,8 @@ int main() {
     vector<array<long long, 3>> dp{{1, 0, 0}};
     vector<vector<array<int, 3>>> dag(1);
     auto add_edge = [&](const array<int, 3> &e) {
-        dag.back().emplace_back(e);
         dp.back()[0] += dp[e[0]][0];
+        dag.back().emplace_back(e);
     };
 
     int x = 1;
@@ -61,7 +61,7 @@ int main() {
         for (v = l; n > dp[v][0]; v++) n -= dp[v][0];
     }
 
-    vector<pair<vector<int>, vector<int>>> rec;
+    vector<array<vector<int>, 2>> rec;
     auto dfs2 = [&](auto &&self, int v) -> void {
         if (!v) rec.emplace_back();
 
@@ -69,8 +69,8 @@ int main() {
             int s = rec.size();
             self(self, u);
             for (int i = s; i < rec.size(); i++) {
-                rec[i].first.emplace_back(ci);
-                rec[i].second.emplace_back(ai);
+                rec[i][0].emplace_back(ci);
+                rec[i][1].emplace_back(ai);
             }
         }
     };

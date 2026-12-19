@@ -13,36 +13,45 @@ struct PURQSegmentTree {
             return *this;
         }
 
-        auto & operator+=(const Monoid &monoid) {
-            minimum = min(minimum, monoid.minimum);
-            maximum = max(maximum, monoid.maximum);
-            return *this;
+        void merge(const Monoid &ml, const Monoid &mr) {
+            minimum = min(ml.minimum, mr.minimum);
+            maximum = max(ml.maximum, mr.maximum);
         }
 
-        friend auto operator+(Monoid ml, const Monoid &mr) {
-            ml += mr;
-            return ml;
+        friend Monoid operator+(const Monoid &ml, const Monoid &mr) {
+            Monoid m;
+            m.merge(ml, mr);
+            return m;
         }
     };
 
-    int n;
+    int n, size;
     vector<Monoid> ST;
 
     void pull(int i) {
-        ST[i] = ST[i << 1] + ST[i << 1 | 1];
+        ST[i].merge(ST[i << 1], ST[i << 1 | 1]);
     }
 
     void build() {
-        for (int i = n - 1; i; i--) pull(i);
+        for (int i = size - 1; i; i--) pull(i);
+    }
+
+    void apply(int i, const pair<long long, long long> &v) {
+        ST[i] = v;
     }
 
     void point_update(int i, const pair<long long, long long> &v) {
-        for (ST[i += n] = v; i > 1; i >>= 1) pull(i >> 1);
+        i += size;
+        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
     }
 
-    Monoid range_query(int l, int r) {
+    const Monoid & point_query(int i) const {
+        return ST[i + size];
+    }
+
+    Monoid range_query(int l, int r) const {
         Monoid ml, mr;
-        for (l += n, r += n; l < r; l >>= 1, r >>= 1) {
+        for (l += size, r += size; l < r; l >>= 1, r >>= 1) {
             if (l & 1) ml = ml + ST[l++];
             if (r & 1) mr = ST[--r] + mr;
         }
@@ -50,41 +59,23 @@ struct PURQSegmentTree {
         return ml + mr;
     }
 
-    template <typename F>
-    int min_left(int r, F valid) {
-        if (!r) return 0;
+    Monoid prefix_query(int r) const {
+        return range_query(0, r);
+    }
 
-        r += n;
+    Monoid suffix_query(int l) const {
+        return range_query(l, n);
+    }
 
-        Monoid monoid;
-        do {
-            for (r--; r > 1 && (r & 1); r >>= 1);
-
-            auto m = ST[r] + monoid;
-            if (!valid(m)) {
-                while (r < n) {
-                    r = r << 1 | 1;
-
-                    m = ST[r] + monoid;
-                    if (valid(m)) {
-                        monoid = m;
-                        r--;
-                    }
-                }
-                return r + 1 - n;
-            }
-
-            monoid = m;
-        } while ((r & -r) != r);
-
-        return 0;
+    const Monoid & root_query() const {
+        return ST[1];
     }
 
     template <typename F>
-    int max_right(int l, F valid) {
-        if (l == n) return n;
+    pair<int, Monoid> max_right(int l, F valid) const {
+        if (l == n) return {n, {}};
 
-        l += n;
+        l += size;
 
         Monoid monoid;
         do {
@@ -92,7 +83,7 @@ struct PURQSegmentTree {
 
             auto m = monoid + ST[l];
             if (!valid(m)) {
-                while (l < n) {
+                while (l < size) {
                     l <<= 1;
 
                     m = monoid + ST[l];
@@ -101,21 +92,47 @@ struct PURQSegmentTree {
                         l++;
                     }
                 }
-                return l - n;
+                return {l - size, monoid};
             }
 
             monoid = m;
             l++;
         } while ((l & -l) != l);
 
-        return n;
+        return {n, monoid};
     }
 
-    auto & operator[](int i) {
-        return ST[i];
+    template <typename F>
+    pair<int, Monoid> min_left(int r, F valid) const {
+        if (!r) return {0, {}};
+
+        r += size;
+
+        Monoid monoid;
+        do {
+            for (r--; r > 1 && (r & 1); r >>= 1);
+
+            auto m = ST[r] + monoid;
+            if (!valid(m)) {
+                while (r < size) {
+                    r = r << 1 | 1;
+
+                    m = ST[r] + monoid;
+                    if (valid(m)) {
+                        monoid = m;
+                        r--;
+                    }
+                }
+                return {r + 1 - size, monoid};
+            }
+
+            monoid = m;
+        } while ((r & -r) != r);
+
+        return {0, monoid};
     }
 
-    PURQSegmentTree(int n) : n(n), ST(2 * n) {}
+    PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {}
 };
 
 int main() {
@@ -133,7 +150,7 @@ int main() {
     sort(xs.begin(), xs.end());
     xs.erase(unique(xs.begin(), xs.end()), xs.end());
 
-    PURQSegmentTree st(bit_ceil(xs.size()));
+    PURQSegmentTree st(xs.size());
     vector<int> indices(xs.size(), -1);
     for (int i = 0; i < n; i++) {
         auto l = x[i] - 2 * y[i], r = x[i] + 2 * y[i];
@@ -145,12 +162,12 @@ int main() {
             st.point_update(j, {LLONG_MAX, LLONG_MIN});
         };
         for (int j = p + 1; j > ql;) {
-            j = st.min_left(j, [&](const auto &m) { return m.maximum <= x[i]; }) - 1;
+            j = st.min_left(j, [&](const auto &m) { return m.maximum <= x[i]; }).first - 1;
             if (j < ql) break;
             remove(j);
         }
         for (int j = p + 1; j < qr; j++) {
-            j = st.max_right(j, [&](const auto &m) { return m.minimum >= x[i]; });
+            j = st.max_right(j, [&](const auto &m) { return m.minimum >= x[i]; }).first;
             if (j >= qr) break;
             remove(j);
         }

@@ -27,64 +27,64 @@ struct RURQSegmentTree {
             return *this;
         }
 
-        auto & operator+=(const Monoid &monoid) {
-            if (left == LLONG_MIN || monoid.begin == 2) return *this;
-            if (monoid.left == LLONG_MIN || begin == 2) return *this = monoid;
+        void merge(const Monoid &ml, const Monoid &mr) {
+            if (ml.left == LLONG_MIN || mr.begin == 2) {
+                *this = ml;
+                return;
+            }
+            if (mr.left == LLONG_MIN || ml.begin == 2) {
+                *this = mr;
+                return;
+            }
 
-            Monoid m;
-            m.first = first;
-            m.last = monoid.last;
+            first = ml.first;
+            last = mr.last;
+            int dir = (ml.last < mr.first) - (ml.last > mr.first);
+            begin = ml.begin ? ml.begin : dir ? dir : mr.begin;
+            end = mr.end ? mr.end : dir ? dir : ml.end;
 
-            int dir = (last < monoid.first) - (last > monoid.first);
-            m.begin = begin ? begin : dir ? dir : monoid.begin;
-            m.end = monoid.end ? monoid.end : dir ? dir : end;
-
+            left = ml.left;
+            right = ml.right;
             auto update = [&](long long v) {
-                if (m.left == LLONG_MAX) m.left = v;
-                else if (m.right >= v) m.left = LLONG_MIN;
-                m.right = v;
+                if (left == LLONG_MAX) left = v;
+                else if (right >= v) left = LLONG_MIN;
+                right = v;
             };
 
-            if (left != LLONG_MAX) {
-                update(left);
-                if (left != right) update(right);
+            if (min(ml.end, dir) < 0 && max(dir, mr.begin) > 0) update(min(ml.last, mr.first));
+            if (mr.left != LLONG_MAX) {
+                update(mr.left);
+                right = mr.right;
             }
 
-            if (min(end, dir) < 0 && max(dir, monoid.begin) > 0) update(min(last, monoid.first));
-
-            if (monoid.left != LLONG_MAX) {
-                update(monoid.left);
-                if (monoid.left != monoid.right) update(monoid.right);
+            if (left == LLONG_MIN) {
+                *this = 0;
+                left = LLONG_MIN;
             }
-
-            if (m.left == LLONG_MIN) {
-                m = 0;
-                m.left = LLONG_MIN;
-            }
-            return *this = m;
         }
 
-        friend auto operator+(Monoid ml, const Monoid &mr) {
-            ml += mr;
-            return ml;
+        friend Monoid operator+(const Monoid &ml, const Monoid &mr) {
+            Monoid m;
+            m.merge(ml, mr);
+            return m;
         }
     };
 
-    int n, h;
+    int n, size, h;
     vector<Monoid> ST;
     vector<long long> lazy;
 
     void pull(int i) {
-        ST[i] = ST[i << 1] + ST[i << 1 | 1];
+        ST[i].merge(ST[i << 1], ST[i << 1 | 1]);
     }
 
     void build() {
-        for (int i = n - 1; i; i--) pull(i);
+        for (int i = size - 1; i; i--) pull(i);
     }
 
     void apply(int i, const long long &v) {
         ST[i] += v;
-        if (i < n) lazy[i] += v;
+        if (i < size) lazy[i] += v;
     }
 
     void push(int i) {
@@ -109,9 +109,22 @@ struct RURQSegmentTree {
         }
     }
 
-    void range_update(int l, int r, const int &v) {
-        l += n;
-        r += n;
+    void point_update(int i, const long long &v) {
+        i += size;
+        for (int b = h; b; b--) push(i >> b);
+        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
+    }
+
+    const Monoid & point_query(int i) {
+        i += size;
+        for (int b = h; b; b--) push(i >> b);
+        return ST[i];
+    }
+
+    void range_update(int l, int r, const long long &v) {
+        if (l >= r) return;
+        l += size;
+        r += size;
         push_down(l, r);
 
         int temp_l = l, temp_r = r;
@@ -124,8 +137,9 @@ struct RURQSegmentTree {
     }
 
     Monoid range_query(int l, int r) {
-        l += n;
-        r += n;
+        if (l >= r) return {};
+        l += size;
+        r += size;
         push_down(l, r);
 
         Monoid ml, mr;
@@ -137,12 +151,85 @@ struct RURQSegmentTree {
         return ml + mr;
     }
 
-    auto & operator[](int i) {
-        return ST[i];
+    Monoid prefix_query(int r) {
+        return range_query(0, r);
     }
 
-    RURQSegmentTree(int n, const vector<int> &a) : n(n), h(__lg(n)), ST(2 * n), lazy(n, 0) {
-        for (int i = 0; i < a.size(); i++) ST[i + n] = a[i];
+    Monoid suffix_query(int l) {
+        return range_query(l, n);
+    }
+
+    const Monoid & root_query() const {
+        return ST[1];
+    }
+
+    template <typename F>
+    pair<int, Monoid> max_right(int l, F valid) {
+        if (l == n) return {n, {}};
+
+        l += size;
+        for (int b = h; b; b--) push(l >> b);
+
+        Monoid monoid;
+        do {
+            for (; !(l & 1); l >>= 1);
+
+            auto m = monoid + ST[l];
+            if (!valid(m)) {
+                while (l < size) {
+                    push(l);
+                    l <<= 1;
+
+                    m = monoid + ST[l];
+                    if (valid(m)) {
+                        monoid = m;
+                        l++;
+                    }
+                }
+                return {l - size, monoid};
+            }
+
+            monoid = m;
+            l++;
+        } while ((l & -l) != l);
+
+        return {n, monoid};
+    }
+
+    template <typename F>
+    pair<int, Monoid> min_left(int r, F valid) {
+        if (!r) return {0, {}};
+
+        r += size;
+        for (int b = h; b; b--) push((r - 1) >> b);
+
+        Monoid monoid;
+        do {
+            for (r--; r > 1 && (r & 1); r >>= 1);
+
+            auto m = ST[r] + monoid;
+            if (!valid(m)) {
+                while (r < size) {
+                    push(r);
+                    r = r << 1 | 1;
+
+                    m = ST[r] + monoid;
+                    if (valid(m)) {
+                        monoid = m;
+                        r--;
+                    }
+                }
+                return {r + 1 - size, monoid};
+            }
+
+            monoid = m;
+        } while ((r & -r) != r);
+
+        return {0, monoid};
+    }
+
+    RURQSegmentTree(int n, const vector<int> &a) : n(n), size(bit_ceil((unsigned) n)), h(__lg(size)), ST(2 * size), lazy(size, 0) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
         build();
     }
 };
@@ -160,7 +247,7 @@ int main() {
     int m;
     cin >> m;
 
-    RURQSegmentTree st(bit_ceil((unsigned) n), e);
+    RURQSegmentTree st(n, e);
     while (m--) {
         string op;
         int s, f;

@@ -145,35 +145,44 @@ struct PURQSegmentTree {
             return *this;
         }
 
-        auto & operator+=(const Monoid &monoid) {
-            value = max(value, monoid.value);
-            return *this;
+        void merge(const Monoid &ml, const Monoid &mr) {
+            value = max(ml.value, mr.value);
         }
 
-        friend auto operator+(Monoid ml, const Monoid &mr) {
-            ml += mr;
-            return ml;
+        friend Monoid operator+(const Monoid &ml, const Monoid &mr) {
+            Monoid m;
+            m.merge(ml, mr);
+            return m;
         }
     };
 
-    int n;
+    int n, size;
     vector<Monoid> ST;
 
     void pull(int i) {
-        ST[i] = ST[i << 1] + ST[i << 1 | 1];
+        ST[i].merge(ST[i << 1], ST[i << 1 | 1]);
+    }
+
+    void build() {
+        for (int i = size - 1; i; i--) pull(i);
+    }
+
+    void apply(int i, const int &v) {
+        ST[i] = v;
     }
 
     void point_update(int i, const int &v) {
-        for (ST[i += n] = v; i > 1; i >>= 1) pull(i >> 1);
+        i += size;
+        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
     }
 
-    int point_query(int i) const {
-        return ST[i + n].value;
+    const Monoid & point_query(int i) const {
+        return ST[i + size];
     }
 
-    Monoid range_query(int l, int r) {
+    Monoid range_query(int l, int r) const {
         Monoid ml, mr;
-        for (l += n, r += n; l < r; l >>= 1, r >>= 1) {
+        for (l += size, r += size; l < r; l >>= 1, r >>= 1) {
             if (l & 1) ml = ml + ST[l++];
             if (r & 1) mr = ST[--r] + mr;
         }
@@ -181,22 +190,80 @@ struct PURQSegmentTree {
         return ml + mr;
     }
 
-    int find_first(int v) const {
-        if (ST[1].value < v) return -1;
-
-        int i = 1;
-        while (i < n) {
-            i <<= 1;
-            if (ST[i].value < v) i++;
-        }
-        return i - n;
+    Monoid prefix_query(int r) const {
+        return range_query(0, r);
     }
 
-    auto & operator[](int i) {
-        return ST[i];
+    Monoid suffix_query(int l) const {
+        return range_query(l, n);
     }
 
-    PURQSegmentTree(int n) : n(n), ST(2 * n) {}
+    const Monoid & root_query() const {
+        return ST[1];
+    }
+
+    template <typename F>
+    pair<int, Monoid> max_right(int l, F valid) const {
+        if (l == n) return {n, {}};
+
+        l += size;
+
+        Monoid monoid;
+        do {
+            for (; !(l & 1); l >>= 1);
+
+            auto m = monoid + ST[l];
+            if (!valid(m)) {
+                while (l < size) {
+                    l <<= 1;
+
+                    m = monoid + ST[l];
+                    if (valid(m)) {
+                        monoid = m;
+                        l++;
+                    }
+                }
+                return {l - size, monoid};
+            }
+
+            monoid = m;
+            l++;
+        } while ((l & -l) != l);
+
+        return {n, monoid};
+    }
+
+    template <typename F>
+    pair<int, Monoid> min_left(int r, F valid) const {
+        if (!r) return {0, {}};
+
+        r += size;
+
+        Monoid monoid;
+        do {
+            for (r--; r > 1 && (r & 1); r >>= 1);
+
+            auto m = ST[r] + monoid;
+            if (!valid(m)) {
+                while (r < size) {
+                    r = r << 1 | 1;
+
+                    m = ST[r] + monoid;
+                    if (valid(m)) {
+                        monoid = m;
+                        r--;
+                    }
+                }
+                return {r + 1 - size, monoid};
+            }
+
+            monoid = m;
+        } while ((r & -r) != r);
+
+        return {0, monoid};
+    }
+
+    PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {}
 };
 
 int main() {
@@ -206,7 +273,7 @@ int main() {
     int n, q;
     cin >> n >> q;
 
-    PURQSegmentTree st(bit_ceil((unsigned) n));
+    PURQSegmentTree st(n);
     HierarchicalBitset bs(n);
     auto add = [&](int i, int v) {
         st.point_update(v, i - v);
@@ -227,11 +294,11 @@ int main() {
             int l;
             cin >> l;
 
-            int p = st.find_first(l);
-            cout << p << "\n";
-            if (!~p) continue;
+            int p = st.max_right(0, [&](const auto &m) { return m.value < l; }).first;
+            cout << (p == n ? -1 : p) << "\n";
+            if (p == n) continue;
 
-            int i = p + st.point_query(p);
+            int i = p + st.point_query(p).value;
             remove(p);
             if (i > p + l) add(i, p + l);
         } else {
@@ -239,9 +306,9 @@ int main() {
             cin >> x >> l;
 
             int i = x + l, p = bs.floor(x), count = 0;
-            if (!~p || p + st.point_query(p) < x) p = bs.ceil(x);
+            if (!~p || p + st.point_query(p).value < x) p = bs.ceil(x);
             for (; p < n && p <= i; p = bs.ceil(p)) {
-                int len = st.point_query(p);
+                int len = st.point_query(p).value;
                 x = min(x, p);
                 i = max(i, p + len);
                 count += len;
