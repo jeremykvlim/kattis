@@ -1,53 +1,6 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-struct Trie {
-    struct TrieNode {
-        vector<tuple<int, long long, long long>> next;
-
-        TrieNode() = default;
-    };
-
-    vector<TrieNode> T;
-
-    Trie(int n = 1) : T(n) {}
-
-    int add(const auto &seq) {
-        int v = 0;
-        for (int i = seq.size() - 1; ~i; i--) {
-            auto [a, b] = seq[i];
-            int u = -1;
-            for (auto [t, x, y] : T[v].next)
-                if (x == a && y == b) {
-                    u = t;
-                    break;
-                }
-
-            if (!~u) {
-                T.emplace_back();
-                u = T.size() - 1;
-                T[v].next.emplace_back(u, a, b);
-            }
-            v = u;
-        }
-        return v;
-    }
-
-    int find(int v, long long a, long long b) const {
-        for (auto [u, x, y] : T[v].next)
-            if (x == a && y == b) return u;
-        return -1;
-    }
-
-    int size() {
-        return T.size();
-    }
-
-    auto & operator[](int i) {
-        return T[i];
-    }
-};
-
 int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
@@ -55,156 +8,86 @@ int main() {
     int n;
     cin >> n;
 
-    vector<pair<long long, long long>> base;
-    vector<int> divisor_count(25, 0), dp(25, 0);
-    dp[0] = 1;
-    for (int i = 1; i < 25; i++) {
-        for (int j = i; j < 25; j += i) divisor_count[j]++;
-        for (int j = 1; j <= i; j++) dp[i] += divisor_count[j] * dp[i - j];
+    vector<array<long long, 3>> dp{{1, 0, 0}};
+    vector<vector<array<int, 3>>> dag(1);
+    auto add_edge = [&](const array<int, 3> &e) {
+        dag.back().emplace_back(e);
+        dp.back()[0] += dp[e[0]][0];
+    };
 
-        if (n > dp[i]) n -= dp[i];
-        else {
-            base.emplace_back(i, i);
-            break;
-        }
+    int x = 1;
+    for (;; x++) {
+        dp.push_back({0, x, 0});
+        dag.emplace_back();
+        for (int ci = 1; ci <= x; ci++)
+            for (int ai = 1; ci * ai <= x; ai++) add_edge({x - ci * ai, ci, ai});
+        if (n <= dp[x][0]) break;
+        n -= dp[x][0];
     }
 
-    auto search = [&](const auto &freq, auto e) -> bool {
-        auto it = lower_bound(freq.begin(), freq.end(), e, [](const auto &p, auto x) { return p.first < x; });
-        return it != freq.end() && it->first == e;
-    };
+    vector<vector<array<long long, 3>>> memo(dp.size());
+    vector<pair<long long, array<int, 3>>> temp;
+    auto dfs1 = [&](auto &&self, int v, long long a) -> pair<int, int> {
+        if (!v) return {0, 1};
+        for (auto [b, l, r] : memo[v])
+            if (a == b) return {l, r};
 
-    Trie trie;
-    int node = trie.add(base);
-    vector<vector<pair<long long, int>>> freq(trie.size());
-    auto dfs1 = [&](auto &&self, const auto &curr, int v) -> void {
-        if (!freq[v].empty()) return;
-
-        int c_max = curr[0].first;
-        for (int i = 1; i < curr.size(); i++) c_max = min((long long) c_max, curr[i].first / curr[i - 1].second);
-
-        vector<pair<long long, long long>> next(curr.size());
-        vector<pair<long long, int>> values;
-        for (int ci = 1; ci <= c_max; ci++) {
-            for (int i = 1; i < curr.size(); i++) {
-                next[i].first = curr[i].first - curr[i - 1].second * ci;
-                next[i].second = curr[i - 1].second;
-            }
-
-            int p = 0;
-            for (int i = curr.size() - 2; i > 0; i--) {
-                p = trie.find(p, next[i].first, next[i].second);
-                if (!~p) break;
-            }
-
-            auto add = curr.back().second * ci;
-            for (int ai = 1; ai * ci <= curr[0].first; ai++) {
-                next[0] = {curr[0].first - ai * ci, ai};
-                if (!next[0].first) {
-                    if (all_of(next.begin() + 1, next.end(), [](auto e) { return !e.first; })) values.emplace_back(add, 1);
-                    continue;
-                }
-                if (!~p) continue;
-
-                if (curr.size() >= 2) {
-                    int t = trie.find(p, next[0].first, ai);
-                    if (!~t || freq[t].empty() || !search(freq[t], next.back().first)) continue;
-                }
-
-                int u = trie.add(next);
-                freq.resize(trie.size());
-                self(self, next, u);
-                for (auto [e, f] : freq[u]) values.emplace_back(e + add, f);
-            }
+        int s = temp.size();
+        for (auto [u, ci, ai] : dag[v]) {
+            auto [l, r] = self(self, u, v <= x ? ai : dp[v][2]);
+            for (int t = l; t < r; t++) temp.emplace_back(dp[t][1] + ci * a, array{t, ci, ai});
         }
-        sort(values.begin(), values.end());
+        sort(temp.begin() + s, temp.end());
 
-        for (auto [e, f] : values)
-            if (freq[v].empty() || freq[v].back().first != e) freq[v].emplace_back(e, f);
-            else freq[v].back().second += f;
+        int l = dp.size();
+        for (int i = s; i < temp.size(); i++) {
+            auto [y, edge] = temp[i];
+            if (dp.size() == l || dp.back()[1] != y) {
+                dp.push_back({0, y, a});
+                dag.emplace_back();
+            }
+            add_edge(edge);
+        }
+        temp.resize(s);
+        int r = dp.size();
+        memo.resize(r);
+        memo[v].push_back({a, l, r});
+        return {l, r};
     };
 
-    while (base.size() < 8) {
-        dfs1(dfs1, base, node);
-        for (auto [e, f] : freq[node])
-            if (n > f) n -= f;
-            else {
-                base.emplace_back(e, e);
-                if (base.size() < 8) {
-                    node = trie.add(base);
-                    freq.resize(trie.size());
-                }
-                break;
-            }
+    int v = x;
+    for (int remaining = 2 * x - 2; remaining && dp[v][0] > 1; remaining--) {
+        auto [l, r] = dfs1(dfs1, v, dp[v][1]);
+        for (v = l; n > dp[v][0]; v++) n -= dp[v][0];
     }
 
-    vector<long long> C, A;
-    vector<array<vector<long long>, 3>> rec;
-    auto dfs2 = [&](auto &&self, const auto &curr) -> void {
-        if (!curr[0].first) {
-            if (any_of(curr.begin(), curr.end(), [](auto e) { return e.first; })) return;
+    vector<pair<vector<int>, vector<int>>> rec;
+    auto dfs2 = [&](auto &&self, int v) -> void {
+        if (!v) rec.emplace_back();
 
-            auto c = C, a = A;
-            reverse(c.begin(), c.end());
-            reverse(a.begin(), a.end());
-
-            int k = a.size();
-            vector<long long> s;
-            while (s.size() < 20) {
-                auto si = 0LL;
-                for (int i = 0; i < k; i++)
-                    if (s.size() + i < k) si += c[i] * a[s.size() + i];
-                    else si += c[i] * s[s.size() + i - k];
-                s.emplace_back(si);
-            }
-            rec.push_back({s, c, a});
-            return;
-        }
-
-        int c_max = curr[0].first;
-        for (int i = 1; i < curr.size(); i++) c_max = min((long long) c_max, curr[i].first / curr[i - 1].second);
-
-        vector<pair<long long, long long>> next(curr.size());
-        for (int ci = 1; ci <= c_max; ci++) {
-            for (int i = 1; i < curr.size(); i++) {
-                next[i].first = curr[i].first - curr[i - 1].second * ci;
-                next[i].second = curr[i - 1].second;
-            }
-
-            int p = 0;
-            for (int i = curr.size() - 2; i > 0; i--) {
-                p = trie.find(p, next[i].first, next[i].second);
-                if (!~p) break;
-            }
-
-            for (int ai = 1; ai * ci <= curr[0].first; ai++) {
-                next[0] = {curr[0].first - ai * ci, ai};
-                if (next[0].first) {
-                    if (!~p) continue;
-
-                    if (curr.size() >= 2) {
-                        int t = trie.find(p, next[0].first, ai);
-                        if (!~t || freq[t].empty() || !search(freq[t], next.back().first)) continue;
-                    }
-                }
-
-                C.emplace_back(ci);
-                A.emplace_back(ai);
-                self(self, next);
-                A.pop_back();
-                C.pop_back();
+        for (auto [u, ci, ai] : dag[v]) {
+            int s = rec.size();
+            self(self, u);
+            for (int i = s; i < rec.size(); i++) {
+                rec[i].first.emplace_back(ci);
+                rec[i].second.emplace_back(ai);
             }
         }
     };
-    dfs2(dfs2, base);
+    dfs2(dfs2, v);
 
     nth_element(rec.begin(), rec.begin() + n - 1, rec.end());
-    auto [s, c, a] = rec[n - 1];
-    s.resize(10);
+    auto &[c, a] = rec[n - 1];
+
     cout << c.size() << "\n";
     for (auto ci : c) cout << ci << " ";
     cout << "\n";
     for (auto ai : a) cout << ai << " ";
     cout << "\n";
-    for (auto si : s) cout << si << " ";
+
+    vector<long long> s(a.begin(), a.end());
+    for (int i = 0; i < 10; i++) {
+        s.emplace_back(inner_product(c.begin(), c.end(), s.begin() + i, 0LL));
+        cout << s.back() << " ";
+    }
 }
