@@ -62,7 +62,7 @@ int main() {
 
     int size = ceil(sqrt(n)), blocks = (n + size - 1) / size;
     vector<int> a(n);
-    vector<vector<int>> counts(501, vector<int>(blocks));
+    vector<vector<int>> counts(501, vector<int>(blocks, 0));
     for (int i = 0; i < n; i++) {
         cin >> a[i];
 

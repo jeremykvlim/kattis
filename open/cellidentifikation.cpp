@@ -1,7 +1,7 @@
+#pragma GCC optimize("Ofast,unroll-loops")
+#pragma GCC target("avx2")
 #include <bits/stdc++.h>
-#include <tr2/dynamic_bitset>
 using namespace std;
-using namespace tr2;
 
 int main() {
     ios::sync_with_stdio(false);
@@ -10,56 +10,61 @@ int main() {
     int n, k;
     cin >> n >> k;
 
-    int size1 = 1 << 10, blocks = (n + size1 - 1) / size1;
-    vector<vector<dynamic_bitset<>>> comp(blocks, vector<dynamic_bitset<>>(k, dynamic_bitset<>(size1)));
+    constexpr int m = 1 << 10;
+    vector<vector<pair<unsigned long long, int>>> cells(m);
     for (int i = 0; i < n; i++) {
-        string s;
-        cin >> s;
+        bitset<60> bs;
+        cin >> bs;
 
-        for (int j = 0; j < k; j++)
-            if (s[j] == '1') comp[i / size1][j][i % size1] = true;
+        cells[bs.to_ullong() & (m - 1)].emplace_back((bs >> 10).to_ullong(), i);
     }
 
-    int q;
-    cin >> q;
+    int Q;
+    cin >> Q;
 
-    int size2 = 10, groups = (k + size2 - 1) / size2;
-    vector<vector<int>> queries(q, vector<int>(groups));
-    for (int i = 0; i < q; i++) {
-        string s;
-        cin >> s;
+    vector<vector<pair<unsigned long long, int>>> queries(m);
+    for (int q = 0; q < Q; q++) {
+        bitset<60> bs;
+        cin >> bs;
 
-        for (int j = 0; j < k; j++)
-            if (s[j] == '1') queries[i][j / size2] |= 1 << (j % size2);
+        queries[bs.to_ullong() & (m - 1)].emplace_back((bs >> 10).to_ullong(), q);
     }
 
-    vector<int> cells(q, -1), active(q);
-    iota(active.begin(), active.end(), 0);
-    vector<vector<dynamic_bitset<>>> dp(groups, vector<dynamic_bitset<>>(1 << size2, dynamic_bitset<>(size1)));
-    for (int b = 0; b < blocks && !active.empty(); b++) {
-        for (int g = 0; g < groups; g++) {
-            dp[g][0].set();
-            dp[g][0] >>= size1 - min(size1, n - b * size1);
-            for (int mask = 1; mask < 1 << min(size2, k - g * size2); mask++) dp[g][mask] = dp[g][mask & (mask - 1)] & comp[b][g * size2 + countr_zero((unsigned)mask)];
-        }
+    vector<unsigned long long> component_masks(50);
+    vector<vector<unsigned long long>> dp(5, vector<unsigned long long>(m));
+    vector<int> indices(Q);
+    for (int m1 = m - 1; ~m1; m1--) {
+        for (int offset = 0; offset < cells[m1].size(); offset += 64) {
+            int len = min(64, (int) cells[m1].size() - offset);
+            fill(component_masks.begin(), component_masks.end(), 0);
+            for (int i = 0; i < len; i++)
+                for (auto m2 = cells[m1][i + offset].first; m2; m2 &= m2 - 1) component_masks[countr_zero(m2)] |= 1ULL << i;
 
-        vector<int> temp;
-        for (int qi : active) {
-            auto matches = dp[0][queries[qi][0]];
-            for (int g = 1; g < groups && matches.any(); g++) matches &= dp[g][queries[qi][g]];
+            for (int g = 0; g < 5; g++) {
+                dp[g][0] = ~0ULL >> (64 - len);
+                for (auto m2 = 1U; m2 < m; m2++) dp[g][m2] = dp[g][m2 & (m2 - 1)] & component_masks[10 * g + countr_zero(m2)];
+            }
 
-            if (matches.none()) temp.emplace_back(qi);
-            else if (~cells[qi] || matches.count() > 1) cells[qi] = -2;
-            else {
-                cells[qi] = b * size1 + matches.find_first();
-                temp.emplace_back(qi);
+            for (int m2 = m1;; --m2 &= m1) {
+                for (int j = queries[m2].size() - 1; ~j; j--) {
+                    auto [m3, q] = queries[m2][j];
+                    auto m4 = ~0ULL;
+                    for (int g = 0; g < 5; g++, m3 >>= 10) m4 &= dp[g][m3 & (m - 1)];
+                    if (!m4) continue;
+
+                    if (indices[q] || (m4 & (m4 - 1))) {
+                        indices[q] = -1;
+                        queries[m2][j] = queries[m2].back();
+                        queries[m2].pop_back();
+                    } else indices[q] = cells[m1][countr_zero(m4) + offset].second + 1;
+                }
+                if (!m2) break;
             }
         }
-        active = temp;
     }
 
-    for (int i : cells)
-        if (i == -1) cout << "finns ej\n";
-        else if (i == -2) cout << "vet ej\n";
-        else cout << i + 1 << "\n";
+    for (int i : indices)
+        if (!i) cout << "finns ej\n";
+        else if (!~i) cout << "vet ej\n";
+        else cout << i << "\n";
 }
