@@ -1,11 +1,16 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-struct PersistentSegmentTree {
+struct PersistentPURQSegmentTree {
     struct Monoid {
         int sum;
 
         Monoid(int s = 0) : sum(s) {}
+
+        auto & operator+=(const int &v) {
+            sum += v;
+            return *this;
+        }
 
         void merge(const Monoid &ml, const Monoid &mr) {
             sum = ml.sum + mr.sum;
@@ -18,47 +23,100 @@ struct PersistentSegmentTree {
         }
     };
 
-    int n;
+    int n, size;
     vector<int> roots;
     vector<Monoid> ST;
     vector<pair<int, int>> children;
 
-    PersistentSegmentTree(int n) : n(n), roots{0}, ST(1), children{{0, 0}} {}
+    PersistentPURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), roots{0}, ST(1), children{{0, 0}} {}
 
-    int point_update(int i, const int &v, const int &pos) {
-        roots.emplace_back(point_update(roots[i], v, pos, 0, n));
+    void pull(int i) {
+        auto [cl, cr] = children[i];
+        ST[i].merge(ST[cl], ST[cr]);
+    }
+
+    void build() {
+        for (int i = size - 1; i; i--) {
+            children[i] = {i << 1, i << 1 | 1};
+            pull(i);
+        }
+    }
+
+    void apply(int i, const int &v) {
+        ST[i] += v;
+    }
+
+    int point_update(int i, const int &v, int pos) {
+        i = roots[i];
+        int root = ST.size();
+        roots.emplace_back(root);
+
+        for (int k = size >> 1; k; k >>= 1) {
+            auto [cl, cr] = children[i];
+            ST.emplace_back();
+            i = exchange(pos & k ? cr : cl, ST.size());
+            children.emplace_back(cl, cr);
+        }
+
+        children.emplace_back(0, 0);
+        ST.emplace_back(ST[i]);
+        i = ST.size() - 1;
+        for (apply(i, v); i > root; i--) pull(i - 1);
         return roots.size() - 1;
     }
 
-    int point_update(int i, const int &v, const int &pos, int tl, int tr) {
-        if (tl + 1 == tr) {
-            children.emplace_back(0, 0);
-            ST.emplace_back(ST[i] + v);
-            return ST.size() - 1;
-        }
-
-        auto [cl, cr] = children[i];
-        int tm = tl + (tr - tl) / 2;
-        if (pos < tm) cl = point_update(cl, v, pos, tl, tm);
-        else cr = point_update(cr, v, pos, tm, tr);
-
-        children.emplace_back(cl, cr);
-        ST.emplace_back();
-        ST.back().merge(ST[cl], ST[cr]);
-        return ST.size() - 1;
+    const Monoid & point_query(int i, int pos) const {
+        i = roots[i];
+        for (int k = size >> 1; i && k; k >>= 1) i = pos & k ? children[i].second : children[i].first;
+        return ST[i];
     }
 
     Monoid range_query(int i, int l, int r) const {
-        return range_query(roots[i], l, r, 0, n);
-    }
+        l = max(l, 0);
+        r = min(r, n);
+        if (l >= r) return {};
 
-    Monoid range_query(int i, int l, int r, int tl, int tr) const {
-        if (!i || r <= tl || tr <= l) return {};
-        if (l <= tl && tr <= r) return ST[i];
+        i = roots[i];
+        if (!l && r == n) return ST[i];
+
+        int k = size >> 1;
+        for (; i && k && !((l ^ (r - 1)) & k); k >>= 1) {
+            auto [cl, cr] = children[i];
+            i = l & k ? cr : cl;
+        }
+        if (!i || !k || r - l == 2 * k) return ST[i];
 
         auto [cl, cr] = children[i];
-        int tm = tl + (tr - tl) / 2;
-        return range_query(cl, l, r, tl, tm) + range_query(cr, l, r, tm, tr);
+        Monoid ml, mr;
+        for (int b = k >> 1; b && cl && (l & (2 * b - 1)); b >>= 1) {
+            auto [cll, clr] = children[cl];
+            if (l & b) cl = clr;
+            else {
+                ml = ST[clr] + ml;
+                cl = cll;
+            }
+        }
+        for (int b = k >> 1; b && cr && (r & (2 * b - 1)); b >>= 1) {
+            auto [crl, crr] = children[cr];
+            if ((r - 1) & b) {
+                mr = mr + ST[crl];
+                cr = crr;
+            } else cr = crl;
+        }
+
+        return (ST[cl] + ml) + (mr + ST[cr]);
+    }
+
+    Monoid prefix_query(int i, int r) const {
+        return range_query(i, 0, r);
+    }
+
+    Monoid suffix_query(int i, int l) const {
+        return range_query(i, l, n);
+    }
+
+    const Monoid & root_query(int i) const {
+        return ST[roots[i]];
     }
 };
 
@@ -147,7 +205,7 @@ int main() {
         sort(weights.begin(), weights.end());
 
         BottleneckTree<int> bt(n + 1);
-        PersistentSegmentTree pst(m);
+        PersistentPURQSegmentTree pst(m);
         vector<int> version(m + 1, 0);
         for (int i = 0; i < m; i++) {
             auto [xi, yi, wi] = edges[i];
