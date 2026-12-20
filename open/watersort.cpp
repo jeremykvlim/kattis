@@ -23,6 +23,35 @@ struct Hash {
     }
 };
 
+struct DisjointSets {
+    vector<int> sets;
+
+    int find(int v) {
+        while (sets[v] >= 0) {
+            int p = sets[v];
+            if (sets[p] >= 0) sets[v] = sets[p];
+            v = p;
+        }
+        return v;
+    }
+
+    bool unite(int u, int v) {
+        int u_set = find(u), v_set = find(v);
+        if (u_set == v_set) return false;
+
+        if (sets[u_set] > sets[v_set]) swap(u_set, v_set);
+        sets[u_set] += sets[v_set];
+        sets[v_set] = u_set;
+        return true;
+    }
+
+    int size(int v) {
+        return -sets[find(v)];
+    }
+
+    DisjointSets(int n) : sets(n, -1) {}
+};
+
 int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
@@ -30,85 +59,85 @@ int main() {
     int n;
     cin >> n;
 
-    vector<string> grid(4, string("", n));
+    vector<string> grid(n, string(4, ' '));
+    for (int i = 3; ~i; i--)
+        for (auto &row : grid) cin >> row[i];
+
+    DisjointSets dsu(n);
+    unordered_map<string, int> indices{{"", 0}};
     for (auto &row : grid)
-        for (char &c : row) cin >> c;
-
-    vector<string> src(n);
-    for (int c = 0; c < n; c++)
-        for (int r = 3; ~r; r--) src[c] += grid[r][c];
-    src.resize(n + 2);
-    sort(src.begin(), src.end());
-
-    auto solved = [&](const auto &v) {
-        for (auto &s : v)
-            if (!s.empty())
-                if (s.size() != 4 || adjacent_find(s.begin(), s.end(), not_equal_to<>()) != s.end()) return false;
-        return true;
-    };
-
-    if (solved(src)) {
-        cout << 0;
-        exit(0);
-    }
-
-    auto h = [&](const auto &v) {
-        int h = 0;
-        for (auto &s : v)
-            if (!s.empty()) h += s.size() - (find_if(s.begin(), s.end(), [&](char c) { return c != s[0]; }) - s.begin());
-        return h;
-    };
-
-    unordered_map<vector<string>, int, Hash> dist;
-    dist[src] = 0;
-    array<deque<pair<int, vector<string>>>, 9> buckets;
-    buckets[0].emplace_back(0, src);
-    for (int b = h(src);;) {
-        while (buckets[0].empty()) {
-            b++;
-            for (int i = 0; i + 1 < 9; i++) buckets[i].swap(buckets[i + 1]);
+        for (int i = 0; i < 4; i++) {
+            dsu.unite(row[0] - 'a', row[i] - 'a');
+            for (int k = 1; k <= 4; k++) {
+                indices.emplace(string(k, row[i]), indices.size());
+                if (i + k <= 4) indices.emplace(row.substr(0, i) + string(k, row[i]), indices.size());
+            }
         }
 
-        auto [d, v] = buckets[0].front();
-        buckets[0].pop_front();
-
-        if (d != dist[v]) continue;
-
-        if (solved(v)) {
-            cout << d;
-            exit(0);
+    int m = indices.size();
+    vector<int> color(m), saved(m), len(m);
+    vector<vector<array<int, 3>>> moves(m, vector<array<int, 3>>(m));
+    for (auto &[s, i] : indices) {
+        if (!i) continue;
+        color[i] = s[0] - 'a';
+        saved[i] = 2 * min(s.size(), s.find_first_not_of(s[0])) - count(s.begin(), s.end(), s[0]);
+        len[i] = s.size();
+        int run = len[i] - s.find_last_not_of(s.back()) - 1;
+        for (auto &[t, j] : indices) {
+            if (t.size() == 4 || (j ? t.back() != s.back() : run == len[i])) continue;
+            int w = min(run, 4 - (int) t.size());
+            moves[i][j] = {indices[s.substr(0, len[i] - w)], indices[t + string(w, s.back())], w};
         }
-
-        int empty = -1;
-        for (int i = 0; i < n + 2; i++)
-            if (v[i].empty()) {
-                empty = i;
-                break;
-            }
-
-        for (int i = 0; i < n + 2; i++)
-            if (!v[i].empty()) {
-                char c = v[i].back();
-                int freq = 0;
-                for (int j = v[i].size() - 1; ~j && v[i][j] == c; j--) freq++;
-                if (!freq) continue;
-
-                for (int j = 0; j < n + 2; j++)
-                    if (i != j && v[j].size() != 4) {
-                        if (v[j].empty()) {
-                            if (~empty && j != empty || freq == v[i].size()) continue;
-                        } else if (v[j].back() != c) continue;
-
-                        int w = min(freq, 4 - (int) v[j].size());
-                        auto u = v;
-                        u[i].resize(v[i].size() - w);
-                        u[j].append(w, c);
-                        sort(u.begin(), u.end());
-                        if (!dist.count(u) || dist[u] > d + w) {
-                            dist[u] = d + w;
-                            buckets[d + w + h(u) - b].emplace_back(d + w, u);
-                        }
-                    }
-            }
     }
+
+    int water = 0;
+    for (int root = 0; root < n; root++) {
+        if (dsu.find(root) != root || dsu.size(root) == 1) continue;
+        array<int, 18> src{};
+        int size = 2;
+        for (auto &row : grid)
+            if (dsu.find(row[0] - 'a') == root) src[size++] = indices[row];
+
+        unordered_map<array<int, 18>, int, Hash> dist;
+        vector<deque<pair<int, array<int, 18>>>> buckets(9);
+        int d = 0;
+        auto relax = [&](auto &u, int du) {
+            sort(u.begin(), u.begin() + size);
+            auto [it, inserted] = dist.emplace(u, du);
+            if (!inserted && it->second <= du) return;
+
+            it->second = du;
+            array<int, 16> temp{};
+            for (int i : u) temp[color[i]] = max(temp[color[i]], saved[i]);
+            int h = 4 * (size - 2) - accumulate(temp.begin(), temp.end(), 0);
+            if (!du) d = h;
+            auto &dq = buckets[(du + h) % 9];
+            if (dq.empty() || du >= dq.front().first) dq.emplace_front(du, u);
+            else dq.emplace_back(du, u);
+        };
+
+        relax(src, 0);
+        for (;;) {
+            for (; buckets[d % 9].empty(); d++);
+
+            auto [dv, v] = buckets[d % 9].front();
+            buckets[d % 9].pop_front();
+
+            if (dist[v] != dv) continue;
+            if (dv == d) break;
+
+            for (int j = 0; j < size; j++) {
+                if (len[v[j]] == 4 || (j && v[j] == v[j - 1])) continue;
+                for (int i = 0; i < size; i++) {
+                    auto [s, t, w] = moves[v[i]][v[j]];
+                    if (!w || i == j) continue;
+                    auto u = v;
+                    tie(u[i], u[j]) = tie(s, t);
+                    relax(u, dv + w);
+                }
+            }
+        }
+        water += d;
+    }
+    cout << water;
 }

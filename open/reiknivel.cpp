@@ -105,7 +105,7 @@ int main() {
     int d = INT_MAX;
     vector<array<char, 2>> state(n, {0, 0});
     state[0][0] = state[x][1] = 1;
-    array<array<queue<int>, 2>, 4> buckets;
+    vector<array<queue<int>, 2>> buckets(4);
     buckets[0][0].emplace(0);
     buckets[0][1].emplace(x);
     array<int, 2> active{1, 1}, dist{0, 0};
