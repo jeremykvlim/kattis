@@ -361,20 +361,20 @@ int main() {
     vector<int> mono_dec{0}, mono_inc{0};
     vector<modint> pref_min(n + 1), pref_min_indices(n + 1), pref_max(n + 1), pref_max_indices(n + 1);
     for (int i = 1; i <= n; i++) {
-        auto process = [&](auto &st1, auto &st2, auto &pref1, auto &pref2, auto &pref_indices1, auto &pref_indices2, auto cmp) {
+        auto process = [&](auto &st1, auto &st2, auto &pref1, auto &pref2, auto &pref_indices1, auto &pref_indices2, auto &&cmp) {
             while (!st1.empty() && st1.back() && cmp(st1.back())) {
                 int j = st1.back();
                 st1.pop_back();
                 int k = st1.back();
 
-                auto it1 = lower_bound(st2.begin(), st2.end(), k), it2 = lower_bound(st2.begin(), st2.end(), j);
-                if (it1 < it2) {
-                    int l = *it1, m = *prev(it2), r = *it2;
+                auto it_j = lower_bound(st2.begin(), st2.end(), j), it_k = lower_bound(st2.begin(), st2.end(), k);
+                if (it_j > it_k) {
+                    int l = *it_k, m = *prev(it_j), r = *it_j;
                     sum_max += (a[i] - a[j]) * (pref1[m] - pref1[l] + a[l] * (l - k) + a[r] * (j - m));
                     sum_min += (a[i] - a[j]) * (pref_indices1[m] - pref_indices1[l] + total(k, l) * a[l] + total(m, j) * a[r]);
                 } else {
-                    sum_max += (a[i] - a[j]) * (j - k) * a[*it1];
-                    sum_min += (a[i] - a[j]) * total(k, j) * a[*it1];
+                    sum_max += (a[i] - a[j]) * (j - k) * a[*it_k];
+                    sum_min += (a[i] - a[j]) * total(k, j) * a[*it_k];
                 }
 
                 pref2[j] = 0;
@@ -382,7 +382,7 @@ int main() {
             }
         };
         process(mono_dec, mono_inc, pref_min, pref_max, pref_min_indices, pref_max_indices, [&](int j) { return a[j] <= a[i]; });
-        process(mono_inc, mono_dec, pref_max, pref_min, pref_max_indices, pref_min_indices, [&](int j) { return a[j] >= a[i]; });
+        process(mono_inc, mono_dec, pref_max, pref_min, pref_max_indices, pref_min_indices, [&](int j) { return a[j] > a[i]; });
 
         sum_max += a[i] * a[i];
         sum_min += (__int128) a[i] * a[i] * i;

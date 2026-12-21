@@ -1,84 +1,120 @@
 #include <bits/stdc++.h>
-#include <tr2/dynamic_bitset>
 using namespace std;
-using namespace tr2;
 
-struct LaminarTree {
+struct ExtremeSetsTree {
     int n;
-    vector<vector<int>> LT;
-    vector<int> cut;
+    vector<vector<int>> EST;
+    vector<long long> cut;
 
-    LaminarTree(int n, const vector<array<int, 3>> &edges) : n(n), LT(2 * n - 1), cut(n - 1) {
+    ExtremeSetsTree(int n, const vector<array<int, 3>> &edges) : n(n), EST(2 * n - 1), cut(n - 1) {
         build(edges);
     }
 
     void build(const vector<array<int, 3>> &edges) {
-        vector<vector<pair<int, int>>> adj_list(2 * n - 1);
+        vector<vector<array<int, 3>>> adj_list(n);
+        vector<long long> degree(n, 0);
         for (auto [u, v, w] : edges) {
-            adj_list[u].emplace_back(v, w);
-            adj_list[v].emplace_back(u, w);
+            int i = adj_list[u].size(), j = adj_list[v].size();
+            adj_list[u].push_back({v, w, j});
+            adj_list[v].push_back({u, w, i});
+            degree[u] += w;
+            degree[v] += w;
         }
 
-        vector<bool> active(2 * n - 1, true);
-        for (int phase = n, p = n; phase > 1 && p < 2 * n - 1; phase--, p++) {
-            vector<bool> visited(p, false);
-            vector<int> order(phase, -1), dist(p, 0);
-            priority_queue<pair<int, int>, vector<pair<int, int>>, greater<>> pq;
-            for (int v = 0; v < p; v++)
-                if (active[v]) {
-                    for (auto [u, w] : adj_list[v]) dist[v] += w;
-                    pq.emplace(dist[v], v);
+        vector<int> order(n), label(n), state(n, 0);
+        iota(order.begin(), order.end(), 0);
+        iota(label.begin(), label.end(), 0);
+        vector<long long> dist = degree, pref(n + 1, 0);
+        for (int l = 0, phase = n, p = n; phase > 1; phase--, p++) {
+            if (l < phase) {
+                queue<int> pending;
+                priority_queue<tuple<long long, int, int>, vector<tuple<long long, int, int>>, greater<>> pq;
+                for (int i = l; i < phase; i++) {
+                    int v = order[i];
+                    pending.emplace(v);
+                    if (!state[v]) pq.emplace(dist[v], label[v], v);
+                    else state[v] = 1;
                 }
 
-            auto temp = dist;
-            for (int j = 0; j < phase; j++)
-                while (!~order[j]) {
-                    auto [d, v] = pq.top();
-                    pq.pop();
+                for (int i = l; i < phase; i++) {
+                    while (!~state[pending.front()]) pending.pop();
+                    while (!pq.empty() && !~state[get<2>(pq.top())]) pq.pop();
 
-                    if (visited[v]) continue;
-                    visited[v] = true;
+                    int next = pending.front(), v = next;
+                    if (!pq.empty() && pq.top() < make_tuple(dist[next], label[next], next)) v = get<2>(pq.top());
 
-                    order[j] = v;
-                    for (auto [u, w] : adj_list[v])
-                        if (!visited[u]) {
-                            dist[u] -= w;
-                            pq.emplace(dist[u], u);
+                    for (auto [u, w, j] : adj_list[v]) {
+                        if (!~state[u]) continue;
+                        if (state[u]) {
+                            if (v == next) continue;
+                            state[u] = dist[u] = 0;
+                            for (auto [t, c, k] : adj_list[u])
+                                if (~state[t]) dist[u] += c;
                         }
+                        dist[u] -= w;
+                        pq.emplace(dist[u], label[u], u);
+                    }
+
+                    state[v] = -1;
+                    order[i] = v;
+                    pref[i + 1] = max(pref[i], dist[v]);
                 }
+            }
 
             int u = order[phase - 1], v = order[phase - 2];
-            cut[p - n] = temp[u] - dist[u];
-            active[u] = active[v] = false;
-            adj_list[u].clear();
-            adj_list[v].clear();
-            LT[p].emplace_back(u);
-            LT[p].emplace_back(v);
+            cut[p - n] = degree[u];
+            EST[p] = {label[u], label[v]};
 
-            for (int s = 0; s < p; s++)
-                if (active[s])
-                    for (auto &[t, w] : adj_list[s]) {
-                        if (t == u || t == v) {
-                            t = p;
-                            adj_list[p].emplace_back(s, w);
-                        }
-                    }
+            if (adj_list[u].size() < adj_list[v].size()) swap(u, v);
+            degree[u] += degree[v];
+            for (auto [s, w, i] : adj_list[v])
+                if (s == u) {
+                    degree[u] -= 2LL * w;
+                    adj_list[u][i] = adj_list[u].back();
+                    auto [t, c, j] = adj_list[u][i];
+                    adj_list[t][j][2] = i;
+                    adj_list[u].pop_back();
+                } else {
+                    adj_list[s][i] = {u, w, (int) adj_list[u].size()};
+                    adj_list[u].push_back({s, w, i});
+                }
+            label[u] = p;
+            order[phase - 2] = u;
+
+            l = phase - 1;
+            auto sum = 0LL;
+            for (int i = phase - 3; i >= 0 && sum < pref[i + 1]; i--) {
+                for (auto [t, w, j] : adj_list[order[i]])
+                    if (t == u) sum += w;
+
+                if (dist[order[i]] > sum) {
+                    l = i;
+                    state[u] = 0;
+                    dist[u] = sum;
+                }
+            }
         }
     }
 
-    pair<int, vector<bool>> global_min_cut() {
+    pair<long long, vector<bool>> global_min_cut() {
+        if (n == 1) return {0, {true}};
         auto it = min_element(cut.begin(), cut.end());
-        int min_cut = *it, i = it - cut.begin();
+        auto min_cut = *it;
+        int i = it - cut.begin();
         vector<bool> side(n, false);
         auto dfs = [&](auto &&self, int v) -> void {
             if (v < n) {
                 side[v] = true;
                 return;
             }
-            for (int u : LT[v]) self(self, u);
+            for (int u : EST[v]) self(self, u);
         };
-        dfs(dfs, LT[i + n][0]);
+        dfs(dfs, EST[i + n][0]);
         return {min_cut, side};
+    }
+
+    auto & operator[](int i) const {
+        return EST[i];
     }
 };
 
@@ -89,116 +125,53 @@ int main() {
     int n, s;
     cin >> n >> s;
 
-    dynamic_bitset<> p_assigned(s), p_unassigned(s);
-    vector<array<int, 3>> unassigned;
+    vector<int> unassigned, parity(2 * s - 1, 1);
+    vector<array<int, 3>> edges;
     for (int i = 1; i <= n; i++) {
         char ch;
-        cin >> ch;
+        int a;
+        cin >> ch >> a;
 
-        if (ch == 'A') {
-            int c;
-            cin >> c;
-            c--;
+        parity[a - 1] ^= 1;
+        if (ch == 'U') {
+            int b;
+            cin >> b;
 
-            p_assigned.flip(c);
-        } else {
-            int ai, bi;
-            cin >> ai >> bi;
-            ai--;
-            bi--;
-
-            unassigned.push_back({ai, bi, i});
-            p_unassigned.flip(ai);
-        }
-    }
-    int U = unassigned.size();
-
-    vector<vector<int>> adj_list(s);
-    for (int i = 0; i < U; i++) {
-        adj_list[unassigned[i][0]].emplace_back(unassigned[i][1]);
-        adj_list[unassigned[i][1]].emplace_back(unassigned[i][0]);
-    }
-
-    vector<vector<int>> components(s);
-    vector<bool> visited(s, false);
-    for (int i = 0; i < s; i++) {
-        if (!visited[i]) {
-            visited[i] = true;
-            components[i].emplace_back(i);
-            queue<int> q;
-            q.emplace(i);
-            while (!q.empty()) {
-                int v = q.front();
-                q.pop();
-
-                for (int u : adj_list[v]) {
-                    if (!visited[u]) {
-                        visited[u] = true;
-                        q.emplace(u);
-                        components[i].emplace_back(u);
-                    }
-                }
-            }
-
-            int xor_sum = 0;
-            for (int v : components[i]) xor_sum ^= (p_assigned[v] + p_unassigned[v] + 1) & 1;
-
-            if (xor_sum) {
-                cout << 0;
-                exit(0);
-            }
+            edges.push_back({a - 1, b - 1, 1});
+            unassigned.emplace_back(i);
         }
     }
 
-    int m = 1e9;
-    dynamic_bitset<> events(s);
-    for (int i = 0; i < s; i++) {
-        int k = components[i].size();
-        if (k <= 1) continue;
-
-        vector<int> indices(s, -1);
-        for (int j = 0; j < k; j++) indices[components[i][j]] = j;
-
-        vector<array<int, 3>> edges;
-        for (int j = 0; j < U; j++) {
-            int u = indices[unassigned[j][0]], v = indices[unassigned[j][1]];
-            if (~u && ~v) edges.push_back({u, v, 1});
-        }
-        if (edges.empty()) continue;
-
-        LaminarTree lt(k, edges);
-        auto [min_cut, side] = lt.global_min_cut();
-        if (m > min_cut) {
-            m = min_cut;
-            dynamic_bitset<> temp(s);
-            for (int j = 0; j < k; j++)
-                if (side[j]) temp[components[i][j]] = true;
-            events = temp;
+    ExtremeSetsTree est(s, edges);
+    for (int i = 0; i < s - 1; i++) {
+        int u = est[s + i][0], v = est[s + i][1];
+        parity[s + i] = parity[u] ^ parity[v];
+        if (!est.cut[i] && (parity[u] || parity[v])) {
+            cout << 0;
+            exit(0);
         }
     }
+    if (parity.back()) {
+        cout << 0;
+        exit(0);
+    }
 
-    if (m == 1e9) {
+    while (!est.cut.empty() && !est.cut.back()) est.cut.pop_back();
+    if (est.cut.empty()) {
         cout << "IMPOSSIBLE";
         exit(0);
     }
 
-    dynamic_bitset<> dbs_a(U), dbs_b(U);
-    vector<int> cross;
-    for (int i = 0; i < U; i++) {
-        dbs_a[i] = events[unassigned[i][0]];
-        dbs_b[i] = events[unassigned[i][1]];
-        if (dbs_a[i] ^ dbs_b[i]) cross.emplace_back(i);
+    auto [min_cut, side] = est.global_min_cut();
+    bool flip = true;
+    for (int i = 0; i < s; i++)
+        if (side[i]) flip ^= parity[i];
+
+    cout << min_cut << "\n";
+    for (int i = 0; i <  edges.size(); i++) {
+        auto [u, v, w] = edges[i];
+        if (side[u] == side[v]) continue;
+        cout << unassigned[i] << " " << (flip ? v : u) + 1 << "\n";
+        flip = false;
     }
-
-    vector<pair<int, int>> deceive;
-    if (!((events.count() ^ (p_assigned & events).count() ^ (dbs_a & dbs_b).count()) & 1) && !cross.empty()) {
-        int i = cross[0];
-        deceive.emplace_back(unassigned[i][2], (events[unassigned[i][0]] ? unassigned[i][0] : unassigned[i][1]) + 1);
-        for (int j : cross)
-            if (i != j) deceive.emplace_back(unassigned[j][2], (events[unassigned[j][0]] ? unassigned[j][1] : unassigned[j][0]) + 1);
-    } else
-        for (int i : cross) deceive.emplace_back(unassigned[i][2], (events[unassigned[i][0]] ? unassigned[i][1] : unassigned[i][0]) + 1);
-
-    cout << m << "\n";
-    for (auto [vi, si] : deceive) cout << vi << " " << si << "\n";
 }
