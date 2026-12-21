@@ -251,6 +251,87 @@ struct PersistentPURQSegmentTree {
     const Monoid & root_query(int i) const {
         return ST[roots[i]];
     }
+
+    template <typename F>
+    pair<int, Monoid> max_right(int i, int l, F valid) const {
+        if (l == n) return {n, {}};
+
+        i = roots[i];
+        array<int, 32> right;
+        int k = size;
+        while (l & (k - 1)) {
+            k >>= 1;
+            auto [cl, cr] = children[i];
+            if (l & k) i = cr;
+            else {
+                right[countr_zero((unsigned) k)] = cr;
+                i = cl;
+            }
+        }
+
+        Monoid monoid;
+        for (;;) {
+            auto m = monoid + ST[i];
+            if (!valid(m)) {
+                for (k >>= 1; k; k >>= 1) {
+                    auto [cl, cr] = children[i];
+                    m = monoid + ST[cl];
+                    if (valid(m)) {
+                        monoid = m;
+                        l += k;
+                        i = cr;
+                    } else i = cl;
+                }
+                return {l, monoid};
+            }
+
+            monoid = m;
+            l += k;
+            if (l >= n) return {n, monoid};
+            k = l & -l;
+            i = right[countr_zero((unsigned) k)];
+        }
+    }
+
+    template <typename F>
+    pair<int, Monoid> min_left(int i, int r, F valid) const {
+        if (!r) return {0, {}};
+
+        i = roots[i];
+        array<int, 32> left;
+        int k = size;
+        while (r & (k - 1)) {
+            k >>= 1;
+            auto [cl, cr] = children[i];
+            if ((r - 1) & k) {
+                left[countr_zero((unsigned) k)] = cl;
+                i = cr;
+            } else i = cl;
+        }
+
+        Monoid monoid;
+        for (;;) {
+            auto m = ST[i] + monoid;
+            if (!valid(m)) {
+                for (k >>= 1; k; k >>= 1) {
+                    auto [cl, cr] = children[i];
+                    m = ST[cr] + monoid;
+                    if (valid(m)) {
+                        monoid = m;
+                        r -= k;
+                        i = cl;
+                    } else i = cr;
+                }
+                return {r, monoid};
+            }
+
+            monoid = m;
+            r -= k;
+            if (!r) return {0, monoid};
+            k = r & -r;
+            i = left[countr_zero((unsigned) k)];
+        }
+    }
 };
 
 int main() {
