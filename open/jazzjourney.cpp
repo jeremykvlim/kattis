@@ -27,71 +27,53 @@ int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
 
-    int d, n;
-    cin >> d >> n;
+    int n, D;
+    cin >> n >> D;
 
-    unordered_map<pair<int, int>, int, Hash> edges;
-    vector<int> a(n);
-    for (int i = 0; i < n; i++) {
-        cin >> a[i];
+    vector<int> a(D);
+    for (int &ai : a) cin >> ai;
 
-        if (i) edges[{a[i - 1], a[i]}]++;
-    }
+    unordered_map<pair<int, int>, vector<int>, Hash> flights;
+    for (int i = 0; i + 1 < D; i++) flights[minmax(a[i], a[i + 1])].emplace_back(a[i]);
+
+    unordered_map<pair<int, int>, long long, Hash> one_way, round_trip;
+    auto price = [&](auto &prices, int from, int to) -> long long {
+        auto it = prices.find({from, to});
+        return it == prices.end() ? 1e18 : it->second;
+    };
 
     int m;
     cin >> m;
 
-    unordered_map<pair<int, int>, int, Hash> price_o, price_r;
     while (m--) {
-        int sk, dk, pk;
-        char tk;
-        cin >> sk >> dk >> tk >> pk;
+        int s, d;
+        char t;
+        long long p;
+        cin >> s >> d >> t >> p;
 
-        auto p = make_pair(sk, dk);
-        if (tk == 'O' && (!price_o.count(p) || price_o[p] > pk)) price_o[p] = pk;
-        if (tk == 'R' && (!price_r.count(p) || price_r[p] > pk)) price_r[p] = pk;
-
-        if (price_r.count(p) && (!price_o.count(p) || price_o[p] > price_r[p])) price_o[p] = price_r[p];
+        one_way[{s, d}] = min(price(one_way, s, d), p);
+        if (t == 'R') round_trip[{s, d}] = min(price(round_trip, s, d), p);
     }
 
-    unordered_map<pair<int, int>, int, Hash> flights;
-    auto cost = 0LL;
-    for (int i = 1; i < n; i++) {
-        auto f = make_pair(a[i - 1], a[i]), b = make_pair(a[i], a[i - 1]);
-
-        auto one_way_trip = [&](auto p) -> void {
-            edges[p]--;
-            cost += price_o[p];
+    auto money = 0LL;
+    for (auto &[route, srcs] : flights) {
+        auto [a1, a2] = route;
+        if (price(round_trip, a1, a2) > price(round_trip, a2, a1)) swap(a1, a2);
+        auto two = price(one_way, a1, a2) + price(one_way, a2, a1);
+        auto check = [&](int s, int d) {
+            auto p = price(round_trip, s, d);
+            if (p >= two) return;
+            vector<int> temp;
+            for (int t : srcs)
+                if (t == d && !temp.empty() && temp.back() == s) {
+                    temp.pop_back();
+                    money += p;
+                } else temp.emplace_back(t);
+            srcs = temp;
         };
-
-        auto round_trip = [&]() -> void {
-            edges[f]--;
-            edges[b]--;
-            flights[b]++;
-            cost += price_r[f];
-        };
-
-        auto undo_round_trip = [&]() -> void {
-            edges[b]++;
-            edges[f]++;
-            flights[f]--;
-            cost -= price_r[b];
-        };
-
-        if (!flights[f]) {
-            if (edges[b] && price_r[f] && price_r[f] < price_o[f] + price_o[b]) round_trip();
-            else one_way_trip(f);
-        } else {
-            if (!edges[b] || !price_r[f] || price_r[f] > price_r[b]) flights[f]--;
-            else {
-                if (!edges[f] || price_r[b] > price_o[b] + price_o[f]) {
-                    undo_round_trip();
-                    one_way_trip(b);
-                }
-                round_trip();
-            }
-        }
+        check(a1, a2);
+        check(a2, a1);
+        for (int t : srcs) money += price(one_way, t, t == a1 ? a2 : a1);
     }
-
-    cout << cost;
+    cout << money;
 }

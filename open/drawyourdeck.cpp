@@ -12,19 +12,20 @@ int main() {
     for (int &ai : a) cin >> ai;
     a.resize(4, 0);
 
-    int sum = 0;
-    for (int i = 0; i <= k; i++) sum += (i - 1) * a[i];
-
-    auto base = 1 - (sum == -1 ? (double) a[1] / n : 0);
-    vector<vector<double>> dp1(a[0] + 1, vector<double>(a[2] + 1, 0)), dp2(a[0] + 1, vector<double>(a[2] + 1, 0));
-    for (int z = 0; z <= a[3]; z++) {
-        for (int x = 0; x <= a[0]; x++) {
-            if (!x && !z) dp2[x][0] = base;
-            for (int y = 0; y <= min(a[2], sum + x - 2 * z); y++)
-                if (x || y || z) dp2[x][y] += (x ? (double) x / (x + y + z) * dp2[x - 1][y] : 0) + (y ? (double) y / (x + y + z) * dp2[x][y - 1] : 0) + (z ? (double) z / (x + y + z) * dp1[x][y] : 0);
-        }
-        swap(dp1, dp2);
-        for (auto &row : dp2) fill(row.begin(), row.end(), 0);
+    if (a[2] + 2 * a[3] < a[0]) {
+        cout << fixed << setprecision(6) << (a[2] + 2 * a[3] - a[0] == -1 ? 1. / n : 0);
+        exit(0);
     }
-    cout << fixed << setprecision(6) << dp1[a[0]][a[2]];
+
+    int m = a[0] + a[2] + a[3];
+    vector<double> lg_sum(m + 1);
+    for (int i = 1; i <= m; i++) lg_sum[i] = lg_sum[i - 1] + log(i);
+
+    auto base = lg_sum[a[0]] + lg_sum[a[2]] + lg_sum[a[3]] - lg_sum[m], p = 0.;
+    for (int y = 0; y <= a[3]; y++)
+        for (int x = 0; x <= a[2] && x + 2 * y + 1 <= a[0]; x++) {
+            int z = x + 2 * y + 1, t = x + y + z;
+            p += exp(base + lg_sum[t - 1] - lg_sum[x] - lg_sum[y] - lg_sum[z] + lg_sum[m - t] - lg_sum[a[2] - x] - lg_sum[a[3] - y] - lg_sum[a[0] - z]);
+        }
+    cout << 1 - p;
 }
