@@ -1,5 +1,6 @@
 import java.io.*;
 import java.util.*;
+import java.util.function.Predicate;
 
 public class trees2 {
     public static void main(String[] args) throws IOException {
@@ -32,7 +33,7 @@ public class trees2 {
             int x = query.second, y = query.third, l = Collections.binarySearch(pos, x);
             if (l < 0) l = -l - 1;
             if (op == 'u') {
-                pw.println(st.ST[l + n].value);
+                pw.println(st.point_query(l).value);
                 st.point_update(l, y);
             } else {
                 int r = Collections.binarySearch(pos, y);
@@ -43,13 +44,21 @@ public class trees2 {
         pw.flush();
     }
 
-    record Triple<T extends Comparable<T>, U extends Comparable<U>, V extends Comparable<V>>(T first, U second, V third) implements Comparable<Triple<T, U, V>> {
+    record Pair<T, U>(T first, U second) implements Comparable<Pair<T, U>> {
+        @Override
+        public int compareTo(Pair<T, U> p) {
+            int cmp = ((Comparable) first).compareTo(p.first);
+            return cmp == 0 ? ((Comparable) second).compareTo(p.second) : cmp;
+        }
+    }
+
+    record Triple<T, U, V>(T first, U second, V third) implements Comparable<Triple<T, U, V>> {
         @Override
         public int compareTo(Triple<T, U, V> t) {
-            int cmp = first.compareTo(t.first);
+            int cmp = ((Comparable) first).compareTo(t.first);
             if (cmp != 0) return cmp;
-            cmp = second.compareTo(t.second);
-            return (cmp == 0) ? third.compareTo(t.third) : cmp;
+            cmp = ((Comparable) second).compareTo(t.second);
+            return cmp == 0 ? ((Comparable) third).compareTo(t.third) : cmp;
         }
     }
 
@@ -61,44 +70,131 @@ public class trees2 {
                 value = 0;
             }
 
-            Monoid(int value) {
-                this.value = value;
+            void assign(int v) {
+                value = v;
             }
 
-            Monoid add(Monoid other) {
-                return new Monoid(Math.max(value, other.value));
+            void combine(Monoid ml, Monoid mr) {
+                value = Math.max(ml.value, mr.value);
+            }
+
+            static Monoid add(Monoid ml, Monoid mr) {
+                Monoid m = new Monoid();
+                m.combine(ml, mr);
+                return m;
             }
         }
 
-        int n;
+        int n, size;
         Monoid[] ST;
 
         PURQSegmentTree(int n) {
             this.n = n;
-            ST = new Monoid[2 * n];
-            for (int i = 0; i < 2 * n; i++) ST[i] = new Monoid();
+            size = Integer.highestOneBit(n - 1) << 1;
+            ST = new Monoid[2 * size];
+            for (int i = 0; i < 2 * size; i++) ST[i] = new Monoid();
         }
 
         void pull(int i) {
-            ST[i] = ST[i << 1].add(ST[i << 1 | 1]);
+            ST[i].combine(ST[i << 1], ST[i << 1 | 1]);
         }
 
         void build() {
-            for (int i = n - 1; i > 0; i--) pull(i);
+            for (int i = size - 1; i > 0; i--) pull(i);
+        }
+
+        void apply(int i, int v) {
+            ST[i].assign(v);
         }
 
         void point_update(int i, int v) {
-            for (ST[i += n] = new Monoid(v); i > 1; i >>= 1) pull(i >> 1);
+            i += size;
+            for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
+        }
+
+        Monoid point_query(int i) {
+            return ST[i + size];
         }
 
         Monoid range_query(int l, int r) {
             Monoid ml = new Monoid(), mr = new Monoid();
-            for (l += n, r += n; l < r; l >>= 1, r >>= 1) {
-                if ((l & 1) == 1) ml = ml.add(ST[l++]);
-                if ((r & 1) == 1) mr = ST[--r].add(mr);
+            for (l += size, r += size; l < r; l >>= 1, r >>= 1) {
+                if ((l & 1) == 1) ml = Monoid.add(ml, ST[l++]);
+                if ((r & 1) == 1) mr = Monoid.add(ST[--r], mr);
             }
 
-            return ml.add(mr);
+            return Monoid.add(ml, mr);
+        }
+
+        Monoid prefix_query(int r) {
+            return range_query(0, r);
+        }
+
+        Monoid suffix_query(int l) {
+            return range_query(l, n);
+        }
+
+        Monoid root_query() {
+            return ST[1];
+        }
+
+        Pair<Integer, Monoid> max_right(int l, Predicate<Monoid> valid) {
+            if (l == n) return new Pair<>(n, new Monoid());
+
+            l += size;
+
+            Monoid monoid = new Monoid();
+            do {
+                for (; (l & 1) == 0; l >>= 1);
+
+                Monoid m = Monoid.add(monoid, ST[l]);
+                if (!valid.test(m)) {
+                    while (l < size) {
+                        l <<= 1;
+
+                        m = Monoid.add(monoid, ST[l]);
+                        if (valid.test(m)) {
+                            monoid = m;
+                            l++;
+                        }
+                    }
+                    return new Pair<>(l - size, monoid);
+                }
+
+                monoid = m;
+                l++;
+            } while ((l & -l) != l);
+
+            return new Pair<>(n, monoid);
+        }
+
+        Pair<Integer, Monoid> min_left(int r, Predicate<Monoid> valid) {
+            if (r == 0) return new Pair<>(0, new Monoid());
+
+            r += size;
+
+            Monoid monoid = new Monoid();
+            do {
+                for (r--; r > 1 && (r & 1) == 1; r >>= 1);
+
+                Monoid m = Monoid.add(ST[r], monoid);
+                if (!valid.test(m)) {
+                    while (r < size) {
+                        r = r << 1 | 1;
+
+                        m = Monoid.add(ST[r], monoid);
+                        if (valid.test(m)) {
+                            monoid = m;
+                            r--;
+                        }
+                    }
+                    return new Pair<>(r + 1 - size, monoid);
+                }
+
+                monoid = m;
+            } while ((r & -r) != r);
+
+            return new Pair<>(0, monoid);
         }
     }
 }

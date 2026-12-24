@@ -206,7 +206,7 @@ struct PURQSegmentTree {
             return *this;
         }
 
-        void merge(const Monoid &ml, const Monoid &mr) {
+        void combine(const Monoid &ml, const Monoid &mr) {
             if (p <= 1) {
                 M = mr.M * ml.M;
                 return;
@@ -234,9 +234,9 @@ struct PURQSegmentTree {
             p >>= 1;
         }
 
-        friend Monoid operator+(const Monoid &ml, const Monoid &mr) {
+        friend Monoid operator+(Monoid &ml, Monoid &mr) {
             Monoid m;
-            m.merge(ml, mr);
+            m.combine(ml, mr);
             return m;
         }
     };
@@ -245,7 +245,7 @@ struct PURQSegmentTree {
     vector<Monoid> ST;
 
     void pull(int i) {
-        ST[i].merge(ST[i << 1], ST[i << 1 | 1]);
+        ST[i].combine(ST[i << 1], ST[i << 1 | 1]);
     }
 
     void build() {
@@ -261,7 +261,7 @@ struct PURQSegmentTree {
         for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
     }
 
-    Monoid range_query(int l, int r) const {
+    Monoid range_query(int l, int r) {
         Monoid ml, mr;
         for (l += size, r += size; l < r; l >>= 1, r >>= 1) {
             if (l & 1) ml = ml + ST[l++];
@@ -271,7 +271,7 @@ struct PURQSegmentTree {
         return ml + mr;
     }
 
-    const Monoid & root_query() const {
+    Monoid & root_query() {
         return ST[1];
     }
 

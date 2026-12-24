@@ -145,13 +145,13 @@ struct PersistentPURQSegmentTree {
             return *this;
         }
 
-        void merge(const Monoid &ml, const Monoid &mr) {
+        void combine(const Monoid &ml, const Monoid &mr) {
             sum = ml.sum + mr.sum;
         }
 
-        friend Monoid operator+(const Monoid &ml, const Monoid &mr) {
+        friend Monoid operator+(Monoid &ml, Monoid &mr) {
             Monoid m;
-            m.merge(ml, mr);
+            m.combine(ml, mr);
             return m;
         }
     };
@@ -165,7 +165,7 @@ struct PersistentPURQSegmentTree {
 
     void pull(int i) {
         auto [cl, cr] = children[i];
-        ST[i].merge(ST[cl], ST[cr]);
+        ST[i].combine(ST[cl], ST[cr]);
     }
 
     void build() {
@@ -198,13 +198,13 @@ struct PersistentPURQSegmentTree {
         return roots.size() - 1;
     }
 
-    const Monoid & point_query(int i, int pos) const {
+    Monoid & point_query(int i, int pos) {
         i = roots[i];
         for (int k = size >> 1; i && k; k >>= 1) i = pos & k ? children[i].second : children[i].first;
         return ST[i];
     }
 
-    Monoid range_query(int i, int l, int r) const {
+    Monoid range_query(int i, int l, int r) {
         l = max(l, 0);
         r = min(r, n);
         if (l >= r) return {};
@@ -237,23 +237,25 @@ struct PersistentPURQSegmentTree {
             } else cr = crl;
         }
 
-        return (ST[cl] + ml) + (mr + ST[cr]);
+        ml = ST[cl] + ml;
+        mr = mr + ST[cr];
+        return ml + mr;
     }
 
-    Monoid prefix_query(int i, int r) const {
+    Monoid prefix_query(int i, int r) {
         return range_query(i, 0, r);
     }
 
-    Monoid suffix_query(int i, int l) const {
+    Monoid suffix_query(int i, int l) {
         return range_query(i, l, n);
     }
 
-    const Monoid & root_query(int i) const {
+    Monoid & root_query(int i) {
         return ST[roots[i]];
     }
 
     template <typename F>
-    pair<int, Monoid> max_right(int i, int l, F valid) const {
+    pair<int, Monoid> max_right(int i, int l, F valid) {
         if (l == n) return {n, {}};
 
         i = roots[i];
@@ -294,7 +296,7 @@ struct PersistentPURQSegmentTree {
     }
 
     template <typename F>
-    pair<int, Monoid> min_left(int i, int r, F valid) const {
+    pair<int, Monoid> min_left(int i, int r, F valid) {
         if (!r) return {0, {}};
 
         i = roots[i];

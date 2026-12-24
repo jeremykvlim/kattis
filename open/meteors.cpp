@@ -19,7 +19,7 @@ struct PURQSegmentTree {
             }
         }
 
-        void merge(const Monoid &ml, const Monoid &mr) {
+        void combine(const Monoid &ml, const Monoid &mr) {
             xll = min(ml.xll, mr.xll);
             xlr = max(ml.xlr, mr.xlr);
             xrl = min(ml.xrl, mr.xrl);
@@ -29,9 +29,9 @@ struct PURQSegmentTree {
             if (~ml.xrr.second && ~mr.xrl.second) weight = min(weight, {mr.xrl.first - ml.xrr.first, mr.xrl.second});
         }
 
-        friend Monoid operator+(const Monoid &ml, const Monoid &mr) {
+        friend Monoid operator+(Monoid &ml, Monoid &mr) {
             Monoid m;
-            m.merge(ml, mr);
+            m.combine(ml, mr);
             return m;
         }
     };
@@ -40,7 +40,7 @@ struct PURQSegmentTree {
     vector<Monoid> ST;
 
     void pull(int i) {
-        ST[i].merge(ST[i << 1], ST[i << 1 | 1]);
+        ST[i].combine(ST[i << 1], ST[i << 1 | 1]);
     }
 
     void build() {
@@ -48,8 +48,7 @@ struct PURQSegmentTree {
     }
 
     void apply(int i) {
-        auto &m = ST[i];
-        m = {m.xll.first, m.xrl.first, i - size, true};
+        ST[i] = {ST[i].xll.first, ST[i].xrl.first, i - size, true};
     }
 
     void point_update(int i) {
@@ -57,11 +56,11 @@ struct PURQSegmentTree {
         for (apply(i); i > 1; i >>= 1) pull(i >> 1);
     }
 
-    const Monoid & point_query(int i) const {
+    Monoid & point_query(int i) {
         return ST[i + size];
     }
 
-    Monoid range_query(int l, int r) const {
+    Monoid range_query(int l, int r) {
         Monoid ml, mr;
         for (l += size, r += size; l < r; l >>= 1, r >>= 1) {
             if (l & 1) ml = ml + ST[l++];
@@ -71,20 +70,20 @@ struct PURQSegmentTree {
         return ml + mr;
     }
 
-    Monoid prefix_query(int r) const {
+    Monoid prefix_query(int r) {
         return range_query(0, r);
     }
 
-    Monoid suffix_query(int l) const {
+    Monoid suffix_query(int l) {
         return range_query(l, n);
     }
 
-    const Monoid & root_query() const {
+    Monoid & root_query() {
         return ST[1];
     }
 
     template <typename F>
-    pair<int, Monoid> max_right(int l, F valid) const {
+    pair<int, Monoid> max_right(int l, F valid) {
         if (l == n) return {n, {}};
 
         l += size;
@@ -115,7 +114,7 @@ struct PURQSegmentTree {
     }
 
     template <typename F>
-    pair<int, Monoid> min_left(int r, F valid) const {
+    pair<int, Monoid> min_left(int r, F valid) {
         if (!r) return {0, {}};
 
         r += size;

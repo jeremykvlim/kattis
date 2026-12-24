@@ -18,14 +18,14 @@ struct RURQSegmentTree {
             return *this;
         }
 
-        void merge(const Monoid &ml, const Monoid &mr) {
+        void combine(const Monoid &ml, const Monoid &mr) {
             value = min(ml.value, mr.value);
             freq = (ml.value == value ? ml.freq : 0) + (mr.value == value ? mr.freq : 0);
         }
 
-        friend Monoid operator+(const Monoid &ml, const Monoid &mr) {
+        friend Monoid operator+(Monoid &ml, Monoid &mr) {
             Monoid m;
-            m.merge(ml, mr);
+            m.combine(ml, mr);
             return m;
         }
     };
@@ -35,7 +35,7 @@ struct RURQSegmentTree {
     vector<int> lazy;
 
     void pull(int i) {
-        ST[i].merge(ST[i << 1], ST[i << 1 | 1]);
+        ST[i].combine(ST[i << 1], ST[i << 1 | 1]);
     }
 
     void build() {
@@ -75,7 +75,7 @@ struct RURQSegmentTree {
         for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
     }
 
-    const Monoid & point_query(int i) {
+    Monoid & point_query(int i) {
         i += size;
         for (int b = h; b; b--) push(i >> b);
         return ST[i];
@@ -119,7 +119,7 @@ struct RURQSegmentTree {
         return range_query(l, n);
     }
 
-    const Monoid & root_query() const {
+    Monoid & root_query() {
         return ST[1];
     }
 

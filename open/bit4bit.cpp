@@ -483,13 +483,13 @@ struct PersistentPURQSegmentTree {
             return *this;
         }
 
-        void merge(const Monoid &ml, const Monoid &mr) {
+        void combine(const Monoid &ml, const Monoid &mr) {
             sum = ml.sum + mr.sum;
         }
 
-        friend Monoid operator+(const Monoid &ml, const Monoid &mr) {
+        friend Monoid operator+(Monoid &ml, Monoid &mr) {
             Monoid m;
-            m.merge(ml, mr);
+            m.combine(ml, mr);
             return m;
         }
     };
@@ -509,7 +509,7 @@ struct PersistentPURQSegmentTree {
 
     void pull(int i) {
         auto [cl, cr] = children[i];
-        ST[i].merge(ST[cl], ST[cr]);
+        ST[i].combine(ST[cl], ST[cr]);
     }
 
     void build() {
@@ -543,14 +543,14 @@ struct PersistentPURQSegmentTree {
         return roots.size() - 1;
     }
 
-    const Monoid & point_query(int i, bitset<201> pos) const {
+    Monoid & point_query(int i, bitset<201> pos) {
         int k = heights[i];
         i = roots[i];
         for (; i && k; k--) i = pos[k - 1] ? children[i].second : children[i].first;
         return ST[i];
     }
 
-    Monoid range_query(int i, bitset<201> l, bitset<201> r) const {
+    Monoid range_query(int i, bitset<201> l, bitset<201> r) {
         auto less = [](const bitset<201> &a, const bitset<201> &b) {
             for (int i = 200; ~i; i--)
                 if (a[i] != b[i]) return !a[i];
@@ -603,18 +603,20 @@ struct PersistentPURQSegmentTree {
             } else cr = crl;
         }
 
-        return (ST[cl] + ml) + (mr + ST[cr]);
+        ml = ST[cl] + ml;
+        mr = mr + ST[cr];
+        return ml + mr;
     }
 
-    Monoid prefix_query(int i, bitset<201> r) const {
+    Monoid prefix_query(int i, bitset<201> r) {
         return range_query(i, 0, r);
     }
 
-    Monoid suffix_query(int i, bitset<201> l) const {
+    Monoid suffix_query(int i, bitset<201> l) {
         return range_query(i, l, bitset<201>(1) << heights[i]);
     }
 
-    const Monoid & root_query(int i) const {
+    Monoid & root_query(int i) {
         return ST[roots[i]];
     }
 

@@ -141,7 +141,7 @@ struct RURQSegmentTree {
 
         Monoid() : sums{}, count(0), sum_i(0), sum_sq(0), last(0) {}
 
-        void merge(const Monoid &ml, const Monoid &mr) {
+        void combine(const Monoid &ml, const Monoid &mr) {
             for (int i = 0; i < 4; i++) sums[i] = ml.sums[i] + mr.sums[i];
             sums[6] = ml.sums[6] + mr.sums[6];
 
@@ -154,9 +154,9 @@ struct RURQSegmentTree {
             sum_sq = ml.sum_sq + mr.sum_sq;
         }
 
-        friend Monoid operator+(const Monoid &ml, const Monoid &mr) {
+        friend Monoid operator+(Monoid &ml, Monoid &mr) {
             Monoid m;
-            m.merge(ml, mr);
+            m.combine(ml, mr);
             return m;
         }
     };
@@ -166,7 +166,7 @@ struct RURQSegmentTree {
     vector<array<long long, 4>> lazy;
 
     void pull(int i) {
-        ST[i].merge(ST[i << 1], ST[i << 1 | 1]);
+        ST[i].combine(ST[i << 1], ST[i << 1 | 1]);
     }
 
     void build() {
@@ -220,7 +220,7 @@ struct RURQSegmentTree {
         for (apply(i, c0, c1, bit); i > 1; i >>= 1) pull(i >> 1);
     }
 
-    const Monoid & point_query(int i) {
+    Monoid & point_query(int i) {
         i += size;
         for (int b = h; b; b--) push(i >> b);
         return ST[i];
@@ -264,7 +264,7 @@ struct RURQSegmentTree {
         return range_query(l, n);
     }
 
-    const Monoid & root_query() const {
+    Monoid & root_query() {
         return ST[1];
     }
 

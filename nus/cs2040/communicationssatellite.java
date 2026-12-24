@@ -35,13 +35,13 @@ public class communicationssatellite {
         pw.flush();
     }
 
-    record Triple<T extends Comparable<T>, U extends Comparable<U>, V extends Comparable<V>>(T first, U second, V third) implements Comparable<Triple<T, U, V>> {
+    record Triple<T, U, V>(T first, U second, V third) implements Comparable<Triple<T, U, V>> {
         @Override
         public int compareTo(Triple<T, U, V> t) {
-            int cmp = first.compareTo(t.first);
+            int cmp = ((Comparable) first).compareTo(t.first);
             if (cmp != 0) return cmp;
-            cmp = second.compareTo(t.second);
-            return (cmp == 0) ? third.compareTo(t.third) : cmp;
+            cmp = ((Comparable) second).compareTo(t.second);
+            return cmp == 0 ? ((Comparable) third).compareTo(t.third) : cmp;
         }
     }
 

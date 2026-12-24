@@ -490,7 +490,7 @@ struct PURQSegmentTree {
             return *this;
         }
 
-        void merge(const Monoid &ml, const Monoid &mr) {
+        void combine(const Monoid &ml, const Monoid &mr) {
             if (!ml.sgn) {
                 sum = mr.sum;
                 l = mr.l + p10[mr.p] * ml.l;
@@ -512,9 +512,9 @@ struct PURQSegmentTree {
             }
         }
 
-        friend Monoid operator+(const Monoid &ml, const Monoid &mr) {
+        friend Monoid operator+(Monoid &ml, Monoid &mr) {
             Monoid m;
-            m.merge(ml, mr);
+            m.combine(ml, mr);
             return m;
         }
     };
@@ -523,7 +523,7 @@ struct PURQSegmentTree {
     vector<Monoid> ST;
 
     void pull(int i) {
-        ST[i].merge(ST[i << 1], ST[i << 1 | 1]);
+        ST[i].combine(ST[i << 1], ST[i << 1 | 1]);
     }
 
     void build() {
@@ -539,11 +539,11 @@ struct PURQSegmentTree {
         for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
     }
 
-    const Monoid & point_query(int i) const {
+    Monoid & point_query(int i) {
         return ST[i + size];
     }
 
-    Monoid range_query(int l, int r) const {
+    Monoid range_query(int l, int r) {
         Monoid ml, mr;
         for (l += size, r += size; l < r; l >>= 1, r >>= 1) {
             if (l & 1) ml = ml + ST[l++];
@@ -553,20 +553,20 @@ struct PURQSegmentTree {
         return ml + mr;
     }
 
-    Monoid prefix_query(int r) const {
+    Monoid prefix_query(int r) {
         return range_query(0, r);
     }
 
-    Monoid suffix_query(int l) const {
+    Monoid suffix_query(int l) {
         return range_query(l, n);
     }
 
-    const Monoid & root_query() const {
+    Monoid & root_query() {
         return ST[1];
     }
 
     template <typename F>
-    pair<int, Monoid> max_right(int l, F valid) const {
+    pair<int, Monoid> max_right(int l, F valid) {
         if (l == n) return {n, {}};
 
         l += size;
@@ -597,7 +597,7 @@ struct PURQSegmentTree {
     }
 
     template <typename F>
-    pair<int, Monoid> min_left(int r, F valid) const {
+    pair<int, Monoid> min_left(int r, F valid) {
         if (!r) return {0, {}};
 
         r += size;

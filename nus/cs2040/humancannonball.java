@@ -45,11 +45,11 @@ public class humancannonball {
         pw.flush();
     }
 
-    record Pair<T extends Comparable<T>, U extends Comparable<U>>(T first, U second) implements Comparable<Pair<T, U>> {
+    record Pair<T, U>(T first, U second) implements Comparable<Pair<T, U>> {
         @Override
         public int compareTo(Pair<T, U> p) {
-            int cmp = first.compareTo(p.first);
-            return (cmp == 0) ? second.compareTo(p.second) : cmp;
+            int cmp = ((Comparable) first).compareTo(p.first);
+            return cmp == 0 ? ((Comparable) second).compareTo(p.second) : cmp;
         }
     }
 }
