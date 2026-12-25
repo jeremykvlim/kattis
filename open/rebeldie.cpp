@@ -32,65 +32,77 @@ int main() {
 
     vector<vector<int>> board(m, vector<int>(n));
     for (auto &row : board)
-        for (int &square : row) cin >> square;
+        for (int &color : row) cin >> color;
 
-    vector<pair<pair<int, int>, char>> directions{{{-1, 0}, 'N'},
-                                                  {{1,  0}, 'S'},
-                                                  {{0,  1}, 'E'},
-                                                  {{0,  -1}, 'W'}};
-
-    unordered_set<array<int, 8>, Hash> visited;
-    array<int, 8> start{-1, board[0][0], -1, -1, -1, -1, 0, 0};
-    visited.emplace(start);
-
-    auto dfs = [&](auto &&self, auto curr) -> void {
-        if (curr[6] + 1 == board.size() && curr[7] + 1 == board[0].size()) {
-            cout << "YES";
-            exit(0);
-        }
-
-        for (auto [d, c] : directions) {
-            auto next = curr;
-            next[6] += d.first;
-            next[7] += d.second;
-            if (!(0 <= next[6] && next[6] < m && 0 <= next[7] && next[7] < n)) continue;
-
-            auto rotate = [&]() {
-                switch (c) {
-                    case 'N':
-                        swap(next[1], next[5]);
-                        swap(next[5], next[0]);
-                        swap(next[0], next[4]);
-                        break;
-                    case 'S':
-                        swap(next[4], next[0]);
-                        swap(next[0], next[5]);
-                        swap(next[5], next[1]);
-                        break;
-                    case 'E':
-                        swap(next[1], next[3]);
-                        swap(next[3], next[0]);
-                        swap(next[0], next[2]);
-                        break;
-                    case 'W':
-                        swap(next[2], next[0]);
-                        swap(next[0], next[3]);
-                        swap(next[3], next[1]);
-                        break;
-                }
-            };
-            rotate();
-
-            if (next[1] == -1) next[1] = board[next[6]][next[7]];
-            if (next[1] != board[next[6]][next[7]]) continue;
-
-            if (!visited.count(next)) {
-                visited.emplace(next);
-                self(self, next);
-            }
-        }
+    auto rotate = [&](const array<int, 6> &die, int dir) -> array<int, 6> {
+        auto [one, two, three, four, five, six] = die;
+        if (!dir) return {five, one, three, four, six, two};
+        else if (dir == 1) return {two, six, three, four, one, five};
+        else if (dir == 2) return {four, two, one, six, five, three};
+        else return {three, two, six, one, five, four};
     };
-    dfs(dfs, start);
+    vector<array<int, 6>> dice{{1, 2, 3, 4, 5, 6}};
+    vector<array<int, 4>> next;
+    for (int i = 0; i < dice.size(); i++) {
+        next.push_back({0, 0, 0, 0});
+        for (int dir = 0; dir < 4; dir++) {
+            auto die = rotate(dice[i], dir);
+            next[i][dir] = find(dice.begin(), dice.end(), die) - dice.begin();
+            if (next[i][dir] == dice.size()) dice.emplace_back(die);
+        }
+    }
 
+    vector<int> dr{-1, 1, 0, 0}, dc{0, 0, -1, 1}, colors(7, -1);
+    vector<vector<vector<bool>>> visited(m, vector<vector<bool>>(n, vector<bool>(24, false)));
+    unordered_set<vector<int>, Hash> seen;
+    vector<vector<vector<array<int, 3>>>> blocked(30, vector<vector<array<int, 3>>>(7));
+    blocked[board[0][0]][1].push_back({0, 0, 0});
+    auto dfs = [&](auto &&self, int color1, int face = 1) -> void {
+        colors[face] = color1;
+        queue<array<int, 3>> q;
+        vector<array<int, 3>> undo;
+        auto enqueue = [&](int r, int c, int s) {
+            visited[r][c][s] = true;
+            q.push({r, c, s});
+            undo.push_back({r, c, s});
+        };
+
+        if (seen.emplace(colors).second) {
+            for (auto [r, c, s] : blocked[color1][face])
+                if (!visited[r][c][s]) enqueue(r, c, s);
+
+            while (!q.empty()) {
+                auto [r, c, s] = q.front();
+                q.pop();
+
+                if (r == m - 1 && c == n - 1) {
+                    cout << "YES";
+                    exit(0);
+                }
+
+                for (int dir = 0; dir < 4; dir++) {
+                    int row = r + dr[dir], col = c + dc[dir], state = next[s][dir];
+                    if (0 <= row && row < m && 0 <= col && col < n && !visited[row][col][state]) {
+                        int color2 = board[row][col], f = dice[state][0];
+                        if (!~colors[f]) {
+                            blocked[color2][f].push_back({row, col, state});
+                            undo.push_back({row, col, state});
+                        } else if (colors[f] == color2) enqueue(row, col, state);
+                    }
+                }
+            }
+
+            for (int f = 1; f <= 6; f++)
+                if (!~colors[f])
+                    for (int color2 = 0; color2 < 30; color2++)
+                        if (!blocked[color2][f].empty()) self(self, color2, f);
+        }
+
+        for (auto [r, c, o] : undo)
+            if (visited[r][c][o]) visited[r][c][o] = false;
+            else blocked[board[r][c]][dice[o][0]].pop_back();
+        colors[face] = -1;
+    };
+    dfs(dfs, board[0][0]);
     cout << "NO";
 }
