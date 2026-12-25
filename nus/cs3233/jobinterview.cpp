@@ -1,79 +1,226 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-struct KineticTournament {
-    static inline vector<long long> A, S;
-    static inline int time;
+template <int BLOCK_SIZE = 32>
+struct KineticSegmentTree {
+    static inline int time, limit;
+    static inline vector<long long> A;
 
-    static long long cost(int l, int r) {
-        return S[l] + (A[r] - A[l + 1]) * (r - l);
-    }
+    struct Monoid {
+        int index, melt;
+        long long s;
 
-    static long long eval(int i) {
-        return i < 0 ? -1e18 : -cost(i, time);
-    }
+        Monoid() : index(-1), melt(INT_MAX), s(0) {}
 
-    static int overtake(int i, int j) {
-        if (i < 0 || j < 0) return 1e9;
-        if (cost(i, time) > cost(j, time)) return 0;
-        if (time >= A.size() - 1 || cost(i, A.size() - 1) <= cost(j, A.size() - 1)) return 1e9;
-        int l = time, r = A.size(), m;
-        while (l + 1 < r) {
-            m = l + (r - l) / 2;
+        bool operator==(const Monoid &) const = default;
 
-            if (cost(i, m) > cost(j, m)) r = m;
-            else l = m;
+        auto & operator=(const pair<int, long long> &v) {
+            tie(index, s) = v;
+            return *this;
         }
-        return r;
-    }
 
-    struct TournamentNode {
-        int t, index;
+        long long eval(int t) const {
+            return ~index ? s + (A[t] - A[index + 1]) * (t - index) : LLONG_MAX;
+        }
 
-        TournamentNode(int t = 1e9, int i = -1) : t(t), index(i) {}
+        void schedule(const Monoid &m) {
+            int r = min(limit, melt - 1);
+            if (r <= time || m.eval(r) >= eval(r)) return;
+            int l = time, mid;
+            while (l + 1 < r) {
+                mid = l + (r - l) / 2;
 
-        friend TournamentNode operator+(const TournamentNode &ml, const TournamentNode &mr) {
-            int l = ml.index, r = mr.index;
-            if (eval(l) < eval(r)) swap(l, r);
-            return {min({ml.t, mr.t, overtake(l, r)}), l};
+                if (m.eval(mid) < eval(mid)) r = mid;
+                else l = mid;
+            }
+            melt = r;
+        }
+
+        void combine(const Monoid &ml, const Monoid &mr) {
+            *this = ml.eval(time) > mr.eval(time) ? mr : ml;
+            melt = min(ml.melt, mr.melt);
+        }
+
+        bool remove(const Monoid &m) {
+            if (index == m.index) return false;
+            return true;
+        }
+
+        friend Monoid operator+(Monoid &ml, Monoid &mr) {
+            Monoid m;
+            m.combine(ml, mr);
+            return m;
         }
     };
 
-    int n;
-    vector<TournamentNode> KT;
-
-    KineticTournament(int n, const vector<long long> &a) : n(n), KT(2 * n) {
-        time = 0;
-        A = a;
-        S = vector<long long>(n, 0);
-    }
+    int n, size;
+    vector<Monoid> ST, leaves;
 
     void pull(int i) {
-        KT[i] = KT[i << 1] + KT[i << 1 | 1];
+        ST[i].combine(ST[i << 1], ST[i << 1 | 1]);
+        ST[i].schedule(ST[i << 1]);
+        ST[i].schedule(ST[i << 1 | 1]);
     }
 
-    void point_update(int i) {
-        for (KT[i += n] = {(int) 1e9, KT[i + n].index == i ? -1 : i}; i > 1; i >>= 1) pull(i >> 1);
+    void pull_block(int k) {
+        int l = k * BLOCK_SIZE, r = min(n, l + BLOCK_SIZE);
+        auto &m = ST[k + size] = Monoid();
+        for (int i = l; i < r; i++) m = m + leaves[i];
+        for (int i = l; i < r; i++) m.schedule(leaves[i]);
     }
 
-    void advance(int t) {
-        for (time = t; KT[1].t <= time;) {
-            int i = 1;
-            while (i < n) {
-                if (KT[i << 1].t <= time) i = i << 1;
-                else if (KT[i << 1 | 1].t <= time) i = i << 1 | 1;
-                else break;
-            }
-            for (; i; i >>= 1) pull(i);
+    void build() {
+        for (int k = 0; k * BLOCK_SIZE < n; k++) pull_block(k);
+        for (int i = size - 1; i; i--) pull(i);
+    }
+
+    void apply(int i, const pair<int, long long> &v) {
+        leaves[i] = v;
+    }
+
+    void advance(int t, int i = 1) {
+        time = t;
+        if (ST[i].melt > time) return;
+        if (i >= size) {
+            pull_block(i - size);
+            return;
+        }
+        advance(t, i << 1);
+        advance(t, i << 1 | 1);
+        pull(i);
+    }
+
+    void point_update(int i, const pair<int, long long> &v) {
+        int k = i / BLOCK_SIZE + size;
+        auto leaf = leaves[i], prev = ST[k];
+        apply(i, v);
+
+        auto &m = ST[k];
+        if (~leaf.index && !m.remove(leaf)) pull_block(k - size);
+        else {
+            auto temp = m;
+            m = m + leaves[i];
+            m.schedule(temp);
+            m.schedule(leaves[i]);
+        }
+
+        for (; k > 1 && ST[k] != prev; k >>= 1) {
+            prev = ST[k >> 1];
+            pull(k >> 1);
         }
     }
 
-    long long top() {
-        return eval(KT[1].index);
+    Monoid & point_query(int i) {
+        return leaves[i];
     }
 
-    auto & operator[](int i) {
-        return KT[i];
+    Monoid range_query(int l, int r) {
+        Monoid ml, mr;
+        for (; l < r && l % BLOCK_SIZE; l++) ml = ml + leaves[l];
+        for (; l < r && r % BLOCK_SIZE; r--) mr = leaves[r - 1] + mr;
+        for (l = l / BLOCK_SIZE + size, r = r / BLOCK_SIZE + size; l < r; l >>= 1, r >>= 1) {
+            if (l & 1) ml = ml + ST[l++];
+            if (r & 1) mr = ST[--r] + mr;
+        }
+
+        return ml + mr;
+    }
+
+    Monoid prefix_query(int r) {
+        return range_query(0, r);
+    }
+
+    Monoid suffix_query(int l) {
+        return range_query(l, n);
+    }
+
+    Monoid & root_query() {
+        return ST[1];
+    }
+
+    template <typename F>
+    pair<int, Monoid> max_right(int l, F valid) {
+        Monoid monoid;
+        auto scan = [&](int r) {
+            for (; l < r; l++) {
+                auto m = monoid + leaves[l];
+                if (!valid(m)) return true;
+                monoid = m;
+            }
+            return false;
+        };
+        if (scan(min(n, (l + BLOCK_SIZE - 1) / BLOCK_SIZE * BLOCK_SIZE)) || l == n) return {l, monoid};
+
+        l = l / BLOCK_SIZE + size;
+        do {
+            for (; !(l & 1); l >>= 1);
+
+            auto m = monoid + ST[l];
+            if (!valid(m)) {
+                while (l < size) {
+                    l <<= 1;
+
+                    m = monoid + ST[l];
+                    if (valid(m)) {
+                        monoid = m;
+                        l++;
+                    }
+                }
+                l = (l - size) * BLOCK_SIZE;
+                scan(n);
+                return {l, monoid};
+            }
+
+            monoid = m;
+            l++;
+        } while ((l & -l) != l);
+
+        return {n, monoid};
+    }
+
+    template <typename F>
+    pair<int, Monoid> min_left(int r, F valid) {
+        Monoid monoid;
+        auto scan = [&](int l) {
+            for (; l < r; r--) {
+                auto m = leaves[r - 1] + monoid;
+                if (!valid(m)) return true;
+                monoid = m;
+            }
+            return false;
+        };
+        if (scan(r / BLOCK_SIZE * BLOCK_SIZE) || !r) return {r, monoid};
+
+        r = r / BLOCK_SIZE + size;
+        do {
+            for (r--; r > 1 && (r & 1); r >>= 1);
+
+            auto m = ST[r] + monoid;
+            if (!valid(m)) {
+                while (r < size) {
+                    r = r << 1 | 1;
+
+                    m = ST[r] + monoid;
+                    if (valid(m)) {
+                        monoid = m;
+                        r--;
+                    }
+                }
+                r = min(n, (r - size + 1) * BLOCK_SIZE);
+                scan(0);
+                return {r, monoid};
+            }
+
+            monoid = m;
+        } while ((r & -r) != r);
+
+        return {0, monoid};
+    }
+
+    KineticSegmentTree(int n, int t, const vector<int> &a) : n(n), size(bit_ceil((unsigned) (n + BLOCK_SIZE - 1) / BLOCK_SIZE)), leaves(n), ST(2 * size) {
+        time = 0;
+        limit = t;
+        A = a;
     }
 };
 
@@ -84,20 +231,23 @@ int main() {
     int n, c;
     cin >> n >> c;
 
-    vector<long long> a(n + 1);
+    vector<int> a(n + 1);
     for (int i = 1; i <= n; i++) cin >> a[i];
 
-    KineticTournament kt(n + 1, a);
-    kt.point_update(0);
+    vector<long long> s(n + 1, 0);
+    KineticSegmentTree kst(n, n, a);
+    kst.point_update(0, {0, 0});
     for (int i = 1; i <= n; i++) {
         int k;
         cin >> k;
 
-        kt.advance(i);
-        kt.S[i] = c - kt.top();
+        kst.advance(i);
+        s[i] = kst.root_query().eval(i) + c;
         if (i == n) break;
-        kt.point_update(i);
-        kt.point_update(((kt.S[i] + k) % i) + 1);
+        kst.point_update(i, {i, s[i]});
+
+        int b = (s[i] + k) % i + 1;
+        kst.point_update(b, {~kst.point_query(b).index ? -1 : b, s[b]});
     }
-    cout << kt.S[n];
+    cout << s[n];
 }
