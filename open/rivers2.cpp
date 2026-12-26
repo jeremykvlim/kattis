@@ -134,12 +134,35 @@ struct HierarchicalBitset {
     }
 };
 
+template <typename T, typename U>
 struct RURQSegmentTree {
     struct Monoid {
         array<long long, 7> sums;
         long long count, sum_i, sum_sq, last;
 
         Monoid() : sums{}, count(0), sum_i(0), sum_sq(0), last(0) {}
+
+        auto & operator=(const T &v) {
+            count = 1;
+            sum_i = last = v;
+            sum_sq = (long long) v * v;
+            return *this;
+        }
+
+        auto & operator+=(const U &v) {
+            if (!count) return *this;
+
+            for (int b = 0; b < 2; b++) {
+                auto c0 = v[b], c1 = v[b + 2];
+                if (!c0 && !c1) continue;
+
+                sums[6] += c0 * sums[b ^ 1] + c1 * sums[(b ^ 1) + 2];
+                sums[b] += c0 * count + c1 * sum_i;
+                sums[b + 2] += c0 * sum_i + c1 * sum_sq;
+                sums[b + 4] += c0 + c1 * last;
+            }
+            return *this;
+        }
 
         void combine(const Monoid &ml, const Monoid &mr) {
             for (int i = 0; i < 4; i++) sums[i] = ml.sums[i] + mr.sums[i];
@@ -163,7 +186,7 @@ struct RURQSegmentTree {
 
     int n, size, h;
     vector<Monoid> ST;
-    vector<array<long long, 4>> lazy;
+    vector<U> lazy;
 
     void pull(int i) {
         ST[i].combine(ST[i << 1], ST[i << 1 | 1]);
@@ -173,31 +196,18 @@ struct RURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, long long c0, long long c1, int bit) {
-        if (!ST[i].count) return;
-        ST[i].sums[6] += c0 * ST[i].sums[bit ^ 1] + c1 * ST[i].sums[(bit ^ 1) + 2];
-        ST[i].sums[bit] += c0 * ST[i].count + c1 * ST[i].sum_i;
-        ST[i].sums[bit + 2] += c0 * ST[i].sum_i + c1 * ST[i].sum_sq;
-        ST[i].sums[bit + 4] += c0 + c1 * ST[i].last;
-        if (i < size) {
-            lazy[i][bit] += c0;
-            lazy[i][bit + 2] += c1;
-        }
+    void apply(int i, const U &v) {
+        ST[i] += v;
+        if (i < size)
+            for (int j = 0; j < 4; j++) lazy[i][j] += v[j];
     }
 
     void push(int i) {
-        auto [v0, h0, v1, h1] = lazy[i];
-        if (!v0 && !h0 && !v1 && !h1) return;
-
-        if (v0 || v1) {
-            apply(i << 1, v0, v1, 0);
-            apply(i << 1 | 1, v0, v1, 0);
+        if (lazy[i] != (U) {}) {
+            apply(i << 1, lazy[i]);
+            apply(i << 1 | 1, lazy[i]);
+            lazy[i] = {0, 0, 0, 0};
         }
-        if (h0 || h1) {
-            apply(i << 1, h0, h1, 1);
-            apply(i << 1 | 1, h0, h1, 1);
-        }
-        lazy[i] = {0, 0, 0, 0};
     }
 
     void push_down(int l, int r) {
@@ -214,10 +224,10 @@ struct RURQSegmentTree {
         }
     }
 
-    void point_update(int i, long long c0, long long c1, int bit) {
+    void point_update(int i, const U &v) {
         i += size;
         for (int b = h; b; b--) push(i >> b);
-        for (apply(i, c0, c1, bit); i > 1; i >>= 1) pull(i >> 1);
+        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
     }
 
     Monoid & point_query(int i) {
@@ -226,7 +236,7 @@ struct RURQSegmentTree {
         return ST[i];
     }
 
-    void range_update(int l, int r, long long c0, long long c1, int bit) {
+    void range_update(int l, int r, const U &v) {
         if (l >= r) return;
         l += size;
         r += size;
@@ -234,8 +244,8 @@ struct RURQSegmentTree {
 
         int temp_l = l, temp_r = r;
         for (; l < r; l >>= 1, r >>= 1) {
-            if (l & 1) apply(l++, c0, c1, bit);
-            if (r & 1) apply(--r, c0, c1, bit);
+            if (l & 1) apply(l++, v);
+            if (r & 1) apply(--r, v);
         }
 
         pull_up(temp_l, temp_r);
@@ -333,12 +343,11 @@ struct RURQSegmentTree {
         return {0, monoid};
     }
 
-    RURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), h(__lg(size)), ST(2 * size), lazy(size, {0, 0, 0, 0}) {
-        for (int i = 0; i < n; i++) {
-            ST[i + size].count = 1;
-            ST[i + size].sum_i = ST[i + size].last = i + 1;
-            ST[i + size].sum_sq = (long long) (i + 1) * (i + 1);
-        }
+    RURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), h(__lg(size)), ST(2 * size), lazy(size, {0, 0, 0, 0}) {}
+
+    template <template <typename...> typename Container, typename... Args>
+    RURQSegmentTree(int n, const Container<T, Args...> &a) : RURQSegmentTree(n) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
         build();
     }
 };
@@ -353,16 +362,26 @@ int main() {
 
     auto total = (long long) n * m;
     int k = max(n, m) + 1;
-    RURQSegmentTree st(k);
+
+    vector<int> a(k);
+    iota(a.begin(), a.end(), 1);
+    RURQSegmentTree<int, array<long long, 4>> st(k, a);
+
+    auto coeffs = [&](long long c0, long long c1, bool b) {
+        array<long long, 4> v{};
+        v[b] = c0;
+        v[b + 2] = c1;
+        return v;
+    };
 
     auto handle_boundary = [&](int len, int sgn, bool b) {
-        if (len) st.range_update(0, len, sgn * (len + 1), -sgn, b);
+        if (len) st.range_update(0, len, coeffs(sgn * (len + 1), -sgn, b));
     };
 
     auto handle_gap = [&](int l, int sgn, bool b) {
         int len = l / 2;
-        if (len) st.range_update(0, len, sgn * (l + 2), -2 * sgn, b);
-        if (l & 1) st.point_update(len, sgn, 0, b);
+        if (len) st.range_update(0, len, coeffs(sgn * (l + 2), -2 * sgn, b));
+        if (l & 1) st.point_update(len, coeffs(sgn, 0, b));
     };
 
     HierarchicalBitset v(n + 1), h(m + 1);

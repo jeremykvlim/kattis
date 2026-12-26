@@ -1,13 +1,14 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+template <typename T>
 struct PURQSegmentTree {
     struct Monoid {
         int y, h;
 
         Monoid() : y(0), h(0) {}
 
-        auto & operator=(const pair<int, int> &v) {
+        auto & operator=(const T &v) {
             tie(y, h) = v;
             return *this;
         }
@@ -34,13 +35,9 @@ struct PURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const pair<int, int> &v) {
-        ST[i] = v;
-    }
-
-    void point_update(int i, const pair<int, int> &v) {
+    void point_update(int i, const T &v) {
         i += size;
-        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
+        for (ST[i] = v; i > 1; i >>= 1) pull(i >> 1);
     }
 
     Monoid & point_query(int i) {
@@ -131,6 +128,12 @@ struct PURQSegmentTree {
     }
 
     PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {}
+
+    template <template <typename...> typename Container, typename... Args>
+    PURQSegmentTree(int n, const Container<T, Args...> &a) : PURQSegmentTree(n) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
+        build();
+    }
 };
 
 int main() {
@@ -156,7 +159,7 @@ int main() {
     }
     sort(queries.begin(), queries.end());
 
-    PURQSegmentTree st(n);
+    PURQSegmentTree<pair<int, int>> st(n);
     vector<bool> can(Q, false);
     for (int i = 0; auto [yh, xl, yl, xh, q] : queries) {
         for (; i < n && trees[i][1] <= yh; i++) {

@@ -1,13 +1,19 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+template <typename T, typename U>
 struct RURQSegmentTree {
     struct Monoid {
-        int value;
+        U value;
 
         Monoid() : value(0) {}
 
-        auto & operator=(const int &v) {
+        auto & operator=(const T &v) {
+            value = v;
+            return *this;
+        }
+
+        auto & operator+=(const U &v) {
             value = v;
             return *this;
         }
@@ -25,7 +31,7 @@ struct RURQSegmentTree {
 
     int n, size, h;
     vector<Monoid> ST;
-    vector<int> lazy;
+    vector<U> lazy;
 
     void pull(int i) {
         ST[i].combine(ST[i << 1], ST[i << 1 | 1]);
@@ -35,8 +41,8 @@ struct RURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const int &v) {
-        ST[i] = v;
+    void apply(int i, const U &v) {
+        ST[i] += v;
         if (i < size) lazy[i] = v;
     }
 
@@ -62,7 +68,7 @@ struct RURQSegmentTree {
         }
     }
 
-    void point_update(int i, const int &v) {
+    void point_update(int i, const U &v) {
         i += size;
         for (int b = h; b; b--) push(i >> b);
         for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
@@ -74,7 +80,7 @@ struct RURQSegmentTree {
         return ST[i];
     }
 
-    void range_update(int l, int r, const int &v) {
+    void range_update(int l, int r, const U &v) {
         if (l >= r) return;
         l += size;
         r += size;
@@ -181,7 +187,13 @@ struct RURQSegmentTree {
         return {0, monoid};
     }
 
-    RURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), h(__lg(size)), ST(2 * size), lazy(size) {}
+    RURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), h(__lg(size)), ST(2 * size), lazy(size, 0) {}
+
+    template <template <typename...> typename Container, typename... Args>
+    RURQSegmentTree(int n, const Container<T, Args...> &a) : RURQSegmentTree(n) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
+        build();
+    }
 };
 
 template <typename T>
@@ -247,7 +259,7 @@ int main() {
     for (int &ai : a) cin >> ai;
 
     vector<array<long long, 3>> ops(Q);
-    RURQSegmentTree st(n);
+    RURQSegmentTree<int, int> st(n);
     for (int q = 0; q < Q; q++) {
         int op, l;
         cin >> op >> l;

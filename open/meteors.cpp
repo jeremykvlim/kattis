@@ -1,22 +1,26 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+template <typename T>
 struct PURQSegmentTree {
     struct Monoid {
         pair<long long, int> xll, xlr, xrl, xrr, weight;
 
         Monoid() : xll{1e18, -1}, xlr{-1e18, -1}, xrl{1e18, -1}, xrr{-1e18, -1}, weight{1e18, -1} {}
 
-        Monoid(long long xl, long long xr, int i, bool active = false) : Monoid() {
-            if (active) {
-                xlr = {xl, i};
-                xrr = {xr, i};
-                weight = {-2 * xl, -1};
+        auto & operator=(const T &v) {
+            auto [t, x, i] = v;
+            *this = Monoid();
+            if (i < 0) {
+                xlr = {x - t, ~i};
+                xrr = {x + t, ~i};
+                weight = {-2LL * (x - t), -1};
             } else {
-                xll = {xl, i};
-                xrl = {xr, i};
-                weight = {2 * xr, i};
+                xll = {x - t, i};
+                xrl = {x + t, i};
+                weight = {2LL * (x + t), i};
             }
+            return *this;
         }
 
         void combine(const Monoid &ml, const Monoid &mr) {
@@ -47,13 +51,9 @@ struct PURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i) {
-        ST[i] = {ST[i].xll.first, ST[i].xrl.first, i - size, true};
-    }
-
-    void point_update(int i) {
+    void point_update(int i, const T &v) {
         i += size;
-        for (apply(i); i > 1; i >>= 1) pull(i >> 1);
+        for (ST[i] = v; i > 1; i >>= 1) pull(i >> 1);
     }
 
     Monoid & point_query(int i) {
@@ -143,11 +143,11 @@ struct PURQSegmentTree {
         return {0, monoid};
     }
 
-    PURQSegmentTree(int n, const vector<pair<int, int>> &a) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {
-        for (int i = 0; i < a.size(); i++) {
-            auto [t, x] = a[i];
-            ST[i + size] = {(long long) x - t, (long long) x + t, i};
-        }
+    PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {}
+
+    template <template <typename...> typename Container, typename... Args>
+    PURQSegmentTree(int n, const Container<T, Args...> &a) : PURQSegmentTree(n) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
         build();
     }
 };
@@ -163,13 +163,20 @@ int main() {
     for (auto &[t, x] : meteors) cin >> t >> x;
     sort(meteors.begin(), meteors.end());
 
-    PURQSegmentTree st(n, meteors);
+    vector<array<int, 3>> a(n);
+    for (int i = 0; i < n; i++) {
+        auto [t, x] = meteors[i];
+        a[i] = {t, x, i};
+    }
+
+    PURQSegmentTree st(n, a);
     auto dist = 0LL;
     for (;;) {
         auto [d, i] = st.root_query().weight;
         dist = max(dist, d);
         if (!~i) break;
-        st.point_update(i);
+        a[i][2] = ~i;
+        st.point_update(i, a[i]);
     }
     cout << dist / 2 << (dist & 1 ? ".5" : ".0");
 }

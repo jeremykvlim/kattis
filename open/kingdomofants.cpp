@@ -1,13 +1,13 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-template <typename T>
+template <typename T, typename U = int>
 struct RURQSegmentTree {
     struct Monoid {
-        int value;
+        U value;
         T freq, even, odd;
 
-        Monoid() : value(INT_MAX), freq(0), even(0), odd(0) {}
+        Monoid() : value(numeric_limits<U>::max()), freq(0), even(0), odd(0) {}
 
         auto & operator=(const T &v) {
             value = 0;
@@ -16,8 +16,8 @@ struct RURQSegmentTree {
             return *this;
         }
 
-        auto & operator+=(const int &v) {
-            if (value != INT_MAX) value += v;
+        auto & operator+=(const U &v) {
+            if (value != numeric_limits<U>::max()) value += v;
             if (v & 1) swap(even, odd);
             return *this;
         }
@@ -38,7 +38,7 @@ struct RURQSegmentTree {
 
     int n, size, h;
     vector<Monoid> ST;
-    vector<int> lazy;
+    vector<U> lazy;
 
     void pull(int i) {
         ST[i].combine(ST[i << 1], ST[i << 1 | 1]);
@@ -48,7 +48,7 @@ struct RURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const int &v) {
+    void apply(int i, const U &v) {
         ST[i] += v;
         if (i < size) lazy[i] += v;
     }
@@ -75,7 +75,7 @@ struct RURQSegmentTree {
         }
     }
 
-    void point_update(int i, const int &v) {
+    void point_update(int i, const U &v) {
         i += size;
         for (int b = h; b; b--) push(i >> b);
         for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
@@ -87,7 +87,7 @@ struct RURQSegmentTree {
         return ST[i];
     }
 
-    void range_update(int l, int r, const int &v) {
+    void range_update(int l, int r, const U &v) {
         if (l >= r) return;
         l += size;
         r += size;
@@ -194,7 +194,10 @@ struct RURQSegmentTree {
         return {0, monoid};
     }
 
-    RURQSegmentTree(int n, const vector<T> &a) : n(n), size(bit_ceil((unsigned) n)), h(__lg(size)), ST(2 * size), lazy(size, 0) {
+    RURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), h(__lg(size)), ST(2 * size), lazy(size, 0) {}
+
+    template <template <typename...> typename Container, typename... Args>
+    RURQSegmentTree(int n, const Container<T, Args...> &a) : RURQSegmentTree(n) {
         for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
         build();
     }

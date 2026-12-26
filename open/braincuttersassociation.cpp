@@ -1,12 +1,14 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+template <typename T>
 struct PURQSegmentTree {
     struct Monoid {
-        int l, r;
-        Monoid() : l(INT_MAX), r(INT_MIN) {}
+        T l, r;
 
-        auto & operator=(const int &v) {
+        Monoid() : l(numeric_limits<T>::max()), r(numeric_limits<T>::lowest()) {}
+
+        auto & operator=(const T &v) {
             if (!~v) *this = Monoid();
             else l = r = v;
             return *this;
@@ -35,13 +37,9 @@ struct PURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const int &v) {
-        ST[i] = v;
-    }
-
-    void point_update(int i, const int &v) {
+    void point_update(int i, const T &v) {
         i += size;
-        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
+        for (ST[i] = v; i > 1; i >>= 1) pull(i >> 1);
     }
 
     Monoid & point_query(int i) {
@@ -132,6 +130,12 @@ struct PURQSegmentTree {
     }
 
     PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {}
+
+    template <template <typename...> typename Container, typename... Args>
+    PURQSegmentTree(int n, const Container<T, Args...> &a) : PURQSegmentTree(n) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
+        build();
+    }
 };
 
 int main() {
@@ -163,7 +167,7 @@ int main() {
     D.erase(unique(D.begin(), D.end()), D.end());
 
     int n = C.size(), m = D.size();
-    PURQSegmentTree st_c(2 * n), st_d(2 * m);
+    PURQSegmentTree<int> st_c(2 * n), st_d(2 * m);
     vector<map<int, int>> counts_c(n), counts_d(m);
     auto update = [&](const auto &counts, auto &st, int i) {
         if (counts[i].empty()) {

@@ -472,8 +472,9 @@ struct MontgomeryModInt {
 constexpr int MOD = 1e9 + 7;
 using modint = MontgomeryModInt<MOD>;
 
+template <typename T>
 struct PURQSegmentTree {
-    static inline vector<int> a;
+    static inline vector<int> A;
     static inline vector<array<modint, 3>> values;
 
     struct Monoid {
@@ -481,14 +482,14 @@ struct PURQSegmentTree {
 
         Monoid() : zero(1), left(0), right(0), sum(0), cycle(0) {}
 
-        auto & operator=(const int &v) {
+        auto & operator=(const T &v) {
             if (~v) {
                 const auto &[p_zero, e, p_one] = values[v];
                 auto p_any = 1 - p_zero;
                 zero = p_zero;
-                left = right = p_any * a[v];
-                sum = (e - p_any) * a[v] * a[v];
-                cycle = (p_any - p_one) * a[v] * a[v];
+                left = right = p_any * A[v];
+                sum = (e - p_any) * A[v] * A[v];
+                cycle = (p_any - p_one) * A[v] * A[v];
             } else {
                 zero = 1;
                 left = right = sum = cycle = 0;
@@ -522,13 +523,9 @@ struct PURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const int &v) {
-        ST[i] = v;
-    }
-
-    void point_update(int i, const int &v) {
+    void point_update(int i, const T &v) {
         i += size;
-        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
+        for (ST[i] = v; i > 1; i >>= 1) pull(i >> 1);
     }
 
     Monoid & point_query(int i) {
@@ -618,10 +615,18 @@ struct PURQSegmentTree {
         return {0, monoid};
     }
 
-    PURQSegmentTree(int n, const vector<int> &arr, const vector<int> &p, const vector<array<modint, 3>> &v) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {
-        a = p;
+    PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {}
+
+    template <template <typename...> typename Container, typename... Args>
+    PURQSegmentTree(int n, const Container<T, Args...> &a) : PURQSegmentTree(n) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
+        build();
+    }
+
+    PURQSegmentTree(int n, const vector<T> &a, const vector<int> &p, const vector<array<modint, 3>> &v) : PURQSegmentTree(n) {
+        A = p;
         values = v;
-        for (int i = 0; i < arr.size(); i++) apply(i + size, arr[i]);
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
         build();
     }
 };

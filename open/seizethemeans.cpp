@@ -596,9 +596,9 @@ struct Matrix {
     }
 };
 
+template <typename T>
 struct PURQSegmentTree {
-    static inline vector<int> a, sgn;
-    static inline int size;
+    static inline vector<int> A, sgn;
     static inline vector<Matrix<modint>> ways;
 
     struct Monoid {
@@ -634,7 +634,7 @@ struct PURQSegmentTree {
             return *this;
         }
 
-        auto & operator=(int v) {
+        auto & operator=(const T &v) {
             if (p < 0) {
                 fill(M.mat.begin(), M.mat.end(), 0);
                 if (v & 1)
@@ -643,7 +643,7 @@ struct PURQSegmentTree {
                             for (int f2 = 0; f2 < 5; f2++) M[i * 5 + f1][i * 5 + f2] = ways[v >> 1][f1][f2];
                 else
                     for (int i = 0; i < 5; i++)
-                        for (int f = 0; f < 5; f++) M[i * 5 + f][min(i + (a[v >> 1] == f), 4) * 5 + f] = 1;
+                        for (int f = 0; f < 5; f++) M[i * 5 + f][min(i + (A[v >> 1] == f), 4) * 5 + f] = 1;
 
                 return *this;
             }
@@ -652,7 +652,7 @@ struct PURQSegmentTree {
                 fill(U[i].begin(), U[i].end(), 0);
                 fill(V[i].begin(), V[i].end(), 0);
 
-                int j = 5 * i + a[v >> 1];
+                int j = 5 * i + A[v >> 1];
                 U[i][j] = sgn[v >> 1];
                 V[i][j] = -1;
                 V[i][j + 5] = 1;
@@ -661,7 +661,7 @@ struct PURQSegmentTree {
             }
             sgn[v >> 1] *= -1;
 
-            p = v + size;
+            p = v + bit_ceil(2 * A.size() - 1);
             return *this;
         }
 
@@ -702,7 +702,7 @@ struct PURQSegmentTree {
         }
     };
 
-    int n;
+    int n, size;
     vector<Monoid> ST;
 
     void pull(int i) {
@@ -713,13 +713,9 @@ struct PURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const int &v) {
-        ST[i] = v;
-    }
-
-    void point_update(int i, const int &v) {
+    void point_update(int i, const T &v) {
         i += size;
-        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
+        for (ST[i] = v; i > 1; i >>= 1) pull(i >> 1);
     }
 
     Monoid range_query(int l, int r) {
@@ -736,15 +732,21 @@ struct PURQSegmentTree {
         return ST[1];
     }
 
-    PURQSegmentTree(int m, const vector<int> &arr, const vector<Matrix<modint>> &w) : n(m) {
-        size = bit_ceil((unsigned) n);
-        ST.resize(2 * size);
-        a = arr;
-        sgn.assign(a.size(), -1);
+    PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {}
+
+    template <template <typename...> typename Container, typename... Args>
+    PURQSegmentTree(int n, const Container<T, Args...> &a) : PURQSegmentTree(n) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
+        build();
+    }
+
+    PURQSegmentTree(int n, const vector<int> &a, const vector<int> &arr, const vector<Matrix<modint>> &w) : PURQSegmentTree(n) {
+        A = arr;
+        sgn.assign(A.size(), -1);
         ways = w;
 
         Monoid::p = -1;
-        for (int i = 0; i < n; i++) apply(i + size, i);
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
         Monoid::p = 0;
         build();
     }
@@ -792,7 +794,9 @@ int main() {
         }
     }
 
-    PURQSegmentTree st(2 * p - 1, f, ways);
+    vector<int> a(2 * p - 1);
+    iota(a.begin(), a.end(), 0);
+    PURQSegmentTree<int> st(2 * p - 1, a, f, ways);
     while (Q--) {
         int q;
         cin >> q;

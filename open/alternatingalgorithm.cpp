@@ -1,13 +1,14 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+template <typename T>
 struct PURQSegmentTree {
     struct Monoid {
         int count, r;
 
         Monoid() : count(0), r(0) {}
 
-        auto & operator=(const pair<int, int> &v) {
+        auto & operator=(const T &v) {
             tie(count, r) = v;
             return *this;
         }
@@ -39,13 +40,9 @@ struct PURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const pair<int, int> &v) {
-        ST[i] = v;
-    }
-
-    void point_update(int i, const pair<int, int> &v) {
+    void point_update(int i, const T &v) {
         i += size;
-        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
+        for (ST[i] = v; i > 1; i >>= 1) pull(i >> 1);
     }
 
     Monoid & point_query(int i) {
@@ -136,6 +133,12 @@ struct PURQSegmentTree {
     }
 
     PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {}
+
+    template <template <typename...> typename Container, typename... Args>
+    PURQSegmentTree(int n, const Container<T, Args...> &a) : PURQSegmentTree(n) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
+        build();
+    }
 };
 
 int main() {
@@ -155,7 +158,7 @@ int main() {
     sort(sorted.begin(), sorted.end());
 
     int rounds = 0;
-    PURQSegmentTree st(n + 1);
+    PURQSegmentTree<pair<int, int>> st(n + 1);
     for (int i = 0, j = 0; i <= n; i++) {
         st.point_update(sorted[i].second, {1, sorted[i].second + !(sorted[i].second & 1)});
         if (i < n && sorted[i].first == sorted[i + 1].first) continue;

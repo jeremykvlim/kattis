@@ -1,8 +1,8 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-template <int BLOCK_SIZE = 8>
-struct KineticSegmentTree {
+template <typename T>
+struct KineticPURQSegmentTree {
     static inline int time, limit;
     static inline vector<long long> A;
 
@@ -14,13 +14,17 @@ struct KineticSegmentTree {
 
         bool operator==(const Monoid &) const = default;
 
-        auto & operator=(const pair<int, long long> &v) {
+        auto & operator=(const T &v) {
             tie(index, s) = v;
             return *this;
         }
 
         long long eval(int t) const {
             return ~index ? s + (A[t] - A[index + 1]) * (t - index) : LLONG_MAX;
+        }
+
+        bool stable(int t) const {
+            return t < melt;
         }
 
         void schedule(const Monoid &m) {
@@ -49,7 +53,7 @@ struct KineticSegmentTree {
     };
 
     int n, size;
-    vector<Monoid> ST, leaves;
+    vector<Monoid> ST;
 
     void pull(int i) {
         ST[i].combine(ST[i << 1], ST[i << 1 | 1]);
@@ -57,55 +61,35 @@ struct KineticSegmentTree {
         ST[i].schedule(ST[i << 1 | 1]);
     }
 
-    void pull_block(int k) {
-        int l = k * BLOCK_SIZE, r = min(n, l + BLOCK_SIZE);
-        auto &m = ST[k + size] = Monoid();
-        for (int i = l; i < r; i++) m = m + leaves[i];
-        for (int i = l; i < r; i++) m.schedule(leaves[i]);
-    }
-
     void build() {
-        for (int k = 0; k * BLOCK_SIZE < n; k++) pull_block(k);
         for (int i = size - 1; i; i--) pull(i);
-    }
-
-    void apply(int i, const pair<int, long long> &v) {
-        leaves[i] = v;
     }
 
     void advance(int t, int i = 1) {
         time = t;
-        if (ST[i].melt > time) return;
-        if (i >= size) {
-            pull_block(i - size);
-            return;
+        if (i < size && !ST[i].stable(t)) {
+            advance(t, i << 1);
+            advance(t, i << 1 | 1);
+            pull(i);
         }
-        advance(t, i << 1);
-        advance(t, i << 1 | 1);
-        pull(i);
     }
 
-    void point_update(int i, const pair<int, long long> &v) {
-        int k = i / BLOCK_SIZE + size;
-        auto prev = ST[k];
-        apply(i, v);
-
-        pull_block(k - size);
-        for (; k > 1 && ST[k] != prev; k >>= 1) {
-            prev = ST[k >> 1];
-            pull(k >> 1);
+    void point_update(int i, const T &v) {
+        i += size;
+        auto prev = ST[i];
+        for (ST[i] = v; i > 1 && ST[i] != prev; i >>= 1) {
+            prev = ST[i >> 1];
+            pull(i >> 1);
         }
     }
 
     Monoid & point_query(int i) {
-        return leaves[i];
+        return ST[i + size];
     }
 
     Monoid range_query(int l, int r) {
         Monoid ml, mr;
-        for (; l < r && l % BLOCK_SIZE; l++) ml = ml + leaves[l];
-        for (; l < r && r % BLOCK_SIZE; r--) mr = leaves[r - 1] + mr;
-        for (l = l / BLOCK_SIZE + size, r = r / BLOCK_SIZE + size; l < r; l >>= 1, r >>= 1) {
+        for (l += size, r += size; l < r; l >>= 1, r >>= 1) {
             if (l & 1) ml = ml + ST[l++];
             if (r & 1) mr = ST[--r] + mr;
         }
@@ -127,18 +111,11 @@ struct KineticSegmentTree {
 
     template <typename F>
     pair<int, Monoid> max_right(int l, F valid) {
-        Monoid monoid;
-        auto scan = [&](int r) {
-            for (; l < r; l++) {
-                auto m = monoid + leaves[l];
-                if (!valid(m)) return true;
-                monoid = m;
-            }
-            return false;
-        };
-        if (scan(min(n, (l + BLOCK_SIZE - 1) / BLOCK_SIZE * BLOCK_SIZE)) || l == n) return {l, monoid};
+        if (l == n) return {n, {}};
 
-        l = l / BLOCK_SIZE + size;
+        l += size;
+
+        Monoid monoid;
         do {
             for (; !(l & 1); l >>= 1);
 
@@ -153,9 +130,7 @@ struct KineticSegmentTree {
                         l++;
                     }
                 }
-                l = (l - size) * BLOCK_SIZE;
-                scan(n);
-                return {l, monoid};
+                return {l - size, monoid};
             }
 
             monoid = m;
@@ -167,18 +142,11 @@ struct KineticSegmentTree {
 
     template <typename F>
     pair<int, Monoid> min_left(int r, F valid) {
-        Monoid monoid;
-        auto scan = [&](int l) {
-            for (; l < r; r--) {
-                auto m = leaves[r - 1] + monoid;
-                if (!valid(m)) return true;
-                monoid = m;
-            }
-            return false;
-        };
-        if (scan(r / BLOCK_SIZE * BLOCK_SIZE) || !r) return {r, monoid};
+        if (!r) return {0, {}};
 
-        r = r / BLOCK_SIZE + size;
+        r += size;
+
+        Monoid monoid;
         do {
             for (r--; r > 1 && (r & 1); r >>= 1);
 
@@ -193,9 +161,7 @@ struct KineticSegmentTree {
                         r--;
                     }
                 }
-                r = min(n, (r - size + 1) * BLOCK_SIZE);
-                scan(0);
-                return {r, monoid};
+                return {r + 1 - size, monoid};
             }
 
             monoid = m;
@@ -204,9 +170,18 @@ struct KineticSegmentTree {
         return {0, monoid};
     }
 
-    KineticSegmentTree(int n, int t, const vector<long long> &a) : n(n), size(bit_ceil((unsigned) (n + BLOCK_SIZE - 1) / BLOCK_SIZE)), leaves(n), ST(2 * size) {
+    KineticPURQSegmentTree(int n, int t) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {
         time = 0;
         limit = t;
+    }
+
+    template <template <typename...> typename Container, typename... Args>
+    KineticPURQSegmentTree(int n, int t, const Container<T, Args...> &a) : KineticPURQSegmentTree(n, t) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
+        build();
+    }
+
+    KineticPURQSegmentTree(int n, int t, const vector<long long> &a) : KineticPURQSegmentTree(n, t) {
         A = a;
     }
 };
@@ -222,7 +197,7 @@ int main() {
     for (int i = 1; i <= n; i++) cin >> a[i];
 
     vector<long long> s(n + 1, 0);
-    KineticSegmentTree kst(n, n, a);
+    KineticPURQSegmentTree<pair<int, long long>> kst(n, n, a);
     kst.point_update(0, {0, 0});
     for (int i = 1; i <= n; i++) {
         int k;

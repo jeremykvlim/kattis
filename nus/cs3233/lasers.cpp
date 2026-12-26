@@ -1,13 +1,19 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+template <typename T, typename U>
 struct RURQSegmentTree {
     struct Monoid {
         int value, i;
 
-        Monoid(const pair<int, int> &v = {INT_MIN, INT_MAX}) : value(v.first), i(v.second) {}
+        Monoid() : value(INT_MIN), i(INT_MAX) {}
 
-        auto & operator+=(const int &v) {
+        auto & operator=(const T &v) {
+            tie(value, i) = v;
+            return *this;
+        }
+
+        auto & operator+=(const U &v) {
             if (i != INT_MAX) value += v;
             return *this;
         }
@@ -25,7 +31,7 @@ struct RURQSegmentTree {
 
     int n, size, h;
     vector<Monoid> ST;
-    vector<int> lazy;
+    vector<U> lazy;
 
     void pull(int i) {
         ST[i].combine(ST[i << 1], ST[i << 1 | 1]);
@@ -35,7 +41,7 @@ struct RURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const int &v) {
+    void apply(int i, const U &v) {
         ST[i] += v;
         if (i < size) lazy[i] += v;
     }
@@ -62,7 +68,7 @@ struct RURQSegmentTree {
         }
     }
 
-    void point_update(int i, const int &v) {
+    void point_update(int i, const U &v) {
         i += size;
         for (int b = h; b; b--) push(i >> b);
         for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
@@ -74,7 +80,7 @@ struct RURQSegmentTree {
         return ST[i];
     }
 
-    void range_update(int l, int r, const int &v) {
+    void range_update(int l, int r, const U &v) {
         if (l >= r) return;
         l += size;
         r += size;
@@ -181,7 +187,10 @@ struct RURQSegmentTree {
         return {0, monoid};
     }
 
-    RURQSegmentTree(int n, const vector<pair<int, int>> &a) : n(n), size(bit_ceil((unsigned) n)), h(__lg(size)), ST(2 * size), lazy(size, 0) {
+    RURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), h(__lg(size)), ST(2 * size), lazy(size, 0) {}
+
+    template <template <typename...> typename Container, typename... Args>
+    RURQSegmentTree(int n, const Container<T, Args...> &a) : RURQSegmentTree(n) {
         for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
         build();
     }
@@ -219,7 +228,7 @@ int main() {
 
         vector<pair<int, int>> a(n);
         for (int i = 0, sum = 0; i < n; i++) a[i] = {sum += count[i], i};
-        RURQSegmentTree st1(n, a);
+        RURQSegmentTree<pair<int, int>, int> st1(n, a);
         int m = -1, cl = -1, cr = -1;
         for (int l = 0; l < n; l++) {
             for (int r : intervals[l]) st1.range_update(0, r + 1, -2);
@@ -236,7 +245,7 @@ int main() {
         m /= 2;
 
         for (int i = 0; i < n; i++) a[i] = {0, i};
-        RURQSegmentTree st2(n, a);
+        RURQSegmentTree<pair<int, int>, int> st2(n, a);
         vector<bool> dir(n, false);
         vector<array<int, 3>> edges(2 * m);
         for (int i = 0, j = 0; i < n; i++)

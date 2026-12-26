@@ -267,13 +267,14 @@ struct HierarchicalBitset {
     }
 };
 
+template <typename T>
 struct PURQSegmentTree {
     struct Monoid {
-        int value;
+        T value;
 
-        Monoid() : value(1e9) {}
+        Monoid() : value(numeric_limits<T>::max()) {}
 
-        auto & operator=(const int &v) {
+        auto & operator=(const T &v) {
             value = v;
             return *this;
         }
@@ -300,13 +301,9 @@ struct PURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const int &v) {
-        ST[i] = v;
-    }
-
-    void point_update(int i, const int &v) {
+    void point_update(int i, const T &v) {
         i += size;
-        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
+        for (ST[i] = v; i > 1; i >>= 1) pull(i >> 1);
     }
 
     Monoid & point_query(int i) {
@@ -397,6 +394,12 @@ struct PURQSegmentTree {
     }
 
     PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {}
+
+    template <template <typename...> typename Container, typename... Args>
+    PURQSegmentTree(int n, const Container<T, Args...> &a) : PURQSegmentTree(n) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
+        build();
+    }
 };
 
 int main() {
@@ -406,8 +409,8 @@ int main() {
     string f;
     int q;
     cin >> f >> q;
-    int n = f.size();
 
+    int n = f.size();
     vector<pair<int, int>> events;
     while (q--) {
         char e;
@@ -428,7 +431,7 @@ int main() {
     }
 
     int m = f.size();
-    PURQSegmentTree st(m);
+    PURQSegmentTree<int> st(m);
     vector<int> lcs(m + 1), start(m + 1);
     auto update = [&](int i) {
         if (i > lcs[i]) {

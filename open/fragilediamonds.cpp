@@ -1,13 +1,14 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+template <typename T>
 struct PURQSegmentTree {
     struct Monoid {
         long long minimum, maximum;
 
         Monoid() : minimum(LLONG_MAX), maximum(LLONG_MIN) {}
 
-        auto & operator=(const pair<long long, long long> &v) {
+        auto & operator=(const T &v) {
             minimum = v.first;
             maximum = v.second;
             return *this;
@@ -36,13 +37,9 @@ struct PURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const pair<long long, long long> &v) {
-        ST[i] = v;
-    }
-
-    void point_update(int i, const pair<long long, long long> &v) {
+    void point_update(int i, const T &v) {
         i += size;
-        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
+        for (ST[i] = v; i > 1; i >>= 1) pull(i >> 1);
     }
 
     Monoid & point_query(int i) {
@@ -133,6 +130,12 @@ struct PURQSegmentTree {
     }
 
     PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {}
+
+    template <template <typename...> typename Container, typename... Args>
+    PURQSegmentTree(int n, const Container<T, Args...> &a) : PURQSegmentTree(n) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
+        build();
+    }
 };
 
 int main() {
@@ -150,7 +153,7 @@ int main() {
     sort(xs.begin(), xs.end());
     xs.erase(unique(xs.begin(), xs.end()), xs.end());
 
-    PURQSegmentTree st(xs.size());
+    PURQSegmentTree<pair<long long, long long>> st(xs.size());
     vector<int> indices(xs.size(), -1);
     for (int i = 0; i < n; i++) {
         auto l = x[i] - 2 * y[i], r = x[i] + 2 * y[i];

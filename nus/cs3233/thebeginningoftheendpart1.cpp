@@ -1,6 +1,7 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+template <typename T>
 struct PURQSegmentTree {
     struct Monoid {
         long long even, odd;
@@ -8,10 +9,10 @@ struct PURQSegmentTree {
 
         Monoid() : even(0), odd(0), count(0) {}
 
-        auto & operator+=(const int &v) {
-            count++;
-            even = (long long) (count / 2) * v;
-            odd = (long long) (count + 1) / 2 * v;
+        auto & operator=(const T &v) {
+            count = v.second;
+            even = (long long) (count / 2) * v.first;
+            odd = (long long) (count + 1) / 2 * v.first;
             return *this;
         }
 
@@ -39,13 +40,9 @@ struct PURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const int &v) {
-        ST[i] += v;
-    }
-
-    void point_update(int i, const int &v) {
+    void point_update(int i, const T &v) {
         i += size;
-        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
+        for (ST[i] = v; i > 1; i >>= 1) pull(i >> 1);
     }
 
     Monoid & point_query(int i) {
@@ -136,6 +133,12 @@ struct PURQSegmentTree {
     }
 
     PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {}
+
+    template <template <typename...> typename Container, typename... Args>
+    PURQSegmentTree(int n, const Container<T, Args...> &a) : PURQSegmentTree(n) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
+        build();
+    }
 };
 
 int main() {
@@ -145,14 +148,15 @@ int main() {
     int n;
     cin >> n;
 
-    PURQSegmentTree st(4e5);
+    PURQSegmentTree<pair<int, int>> st(4e5);
     auto g = 0LL;
     for (int i = 0; i < n; i++) {
         int gi, bi;
         cin >> gi >> bi;
 
         g += gi;
-        st.point_update(4e5 - gi - bi, gi + bi);
+        int j = 4e5 - gi - bi;
+        st.point_update(j, {gi + bi, st.point_query(j).count + 1});
         auto even = st.root_query().even;
         cout << (g > even ? 'G' : (g < even ? 'B' : 'S')) << "\n" << flush;
     }

@@ -1,16 +1,17 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+template <typename T>
 struct PURQSegmentTree {
     struct Monoid {
-        int min1, min2, max1, max2;
+        T min1, min2, max1, max2;
 
-        Monoid() : min1(INT_MAX), min2(INT_MAX), max1(INT_MIN), max2(INT_MIN) {}
+        Monoid() : min1(numeric_limits<T>::max()), min2(numeric_limits<T>::max()), max1(numeric_limits<T>::lowest()), max2(numeric_limits<T>::lowest()) {}
 
-        auto & operator=(const int &v) {
+        auto & operator=(const T &v) {
             min1 = max1 = v;
-            min2 = INT_MAX;
-            max2 = INT_MIN;
+            min2 = numeric_limits<T>::max();
+            max2 = numeric_limits<T>::lowest();
             return *this;
         }
 
@@ -39,13 +40,9 @@ struct PURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const int &v) {
-        ST[i] = v;
-    }
-
-    void point_update(int i, const int &v) {
+    void point_update(int i, const T &v) {
         i += size;
-        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
+        for (ST[i] = v; i > 1; i >>= 1) pull(i >> 1);
     }
 
     Monoid & point_query(int i) {
@@ -135,8 +132,11 @@ struct PURQSegmentTree {
         return {0, monoid};
     }
 
-    PURQSegmentTree(int n, const vector<int> &a) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {
-        for (int i = 0; i < a.size(); i++) apply(i + size, a[i]);
+    PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {}
+
+    template <template <typename...> typename Container, typename... Args>
+    PURQSegmentTree(int n, const Container<T, Args...> &a) : PURQSegmentTree(n) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
         build();
     }
 };
@@ -157,7 +157,7 @@ int main() {
         cin >> l >> r;
 
         auto v = (long long) a[l - 1] * a[r - 1];
-        auto s = st.range_query(l, r - 1);
-        cout << max({v * s.min1 * s.min2, v * s.min1 * s.max1, v * s.max1 * s.max2}) << "\n";
+        auto [min1, min2, max1, max2] = st.range_query(l, r - 1);
+        cout << max({v * min1 * min2, v * min1 * max1, v * max1 * max2}) << "\n";
     }
 }

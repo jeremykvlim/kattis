@@ -53,13 +53,14 @@ struct FenwickTree {
     }
 };
 
+template <typename T>
 struct PURQSegmentTree {
     struct Monoid {
-        int value;
+        T value;
 
-        Monoid() : value(INT_MIN) {}
+        Monoid() : value(numeric_limits<T>::lowest()) {}
 
-        auto & operator=(const int &v) {
+        auto & operator=(const T &v) {
             value = v;
             return *this;
         }
@@ -86,13 +87,9 @@ struct PURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const int &v) {
-        ST[i] = v;
-    }
-
-    void point_update(int i, const int &v) {
+    void point_update(int i, const T &v) {
         i += size;
-        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
+        for (ST[i] = v; i > 1; i >>= 1) pull(i >> 1);
     }
 
     Monoid & point_query(int i) {
@@ -182,8 +179,11 @@ struct PURQSegmentTree {
         return {0, monoid};
     }
 
-    PURQSegmentTree(int n, const vector<int> &a) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {
-        for (int i = 0; i < a.size(); i++) apply(i + size, a[i]);
+    PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {}
+
+    template <template <typename...> typename Container, typename... Args>
+    PURQSegmentTree(int n, const Container<T, Args...> &a) : PURQSegmentTree(n) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
         build();
     }
 };
@@ -256,7 +256,7 @@ int main() {
             }
         }
 
-    vector<PURQSegmentTree> sts;
+    vector<PURQSegmentTree<int>> sts;
     for (int k = 0; k <= 1e3; k++) {
         vector<int> a;
         for (int c : countries_small[k]) a.emplace_back(small[c][small[c].size() - k]);

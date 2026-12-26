@@ -53,13 +53,14 @@ struct FenwickTree {
     }
 };
 
+template <typename T>
 struct PURQSegmentTree {
     struct Monoid {
         long long value, sum, pref, suff;
 
         Monoid() : value(0), sum(0), pref(0), suff(0) {}
 
-        auto &operator=(const long long &v) {
+        auto & operator=(const T &v) {
             sum = v;
             value = pref = suff = max(0LL, v);
             return *this;
@@ -90,13 +91,9 @@ struct PURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const long long &v) {
-        ST[i] = v;
-    }
-
-    void point_update(int i, const long long &v) {
+    void point_update(int i, const T &v) {
         i += size;
-        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
+        for (ST[i] = v; i > 1; i >>= 1) pull(i >> 1);
     }
 
     Monoid & point_query(int i) {
@@ -186,8 +183,11 @@ struct PURQSegmentTree {
         return {0, monoid};
     }
 
-    PURQSegmentTree(int n, const vector<long long> &a) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {
-        for (int i = 0; i < a.size(); i++) apply(i + size, a[i]);
+    PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {}
+
+    template <template <typename...> typename Container, typename... Args>
+    PURQSegmentTree(int n, const Container<T, Args...> &a) : PURQSegmentTree(n) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
         build();
     }
 };

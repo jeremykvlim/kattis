@@ -125,9 +125,10 @@ struct Matrix {
     }
 };
 
+template <typename T>
 struct PURQSegmentTree {
-    static inline vector<int> a;
-    static inline int size, block_size;
+    static inline vector<int> A;
+    static inline int block_size;
 
     struct Monoid {
         static inline int p;
@@ -161,10 +162,10 @@ struct PURQSegmentTree {
             return *this;
         }
 
-        auto & operator=(int v) {
+        auto & operator=(const T &v) {
             if (p < 0) {
-                for (int i = v * block_size + 1; i <= min((int) a.size() - 1, (v + 1) * block_size); i++) {
-                    int r = a[i];
+                for (int i = v * block_size + 1; i <= min((int) A.size() - 1, (v + 1) * block_size); i++) {
+                    int r = A[i];
                     for (int c = 0; c <= 10; c++) {
                         auto temp = exchange(M[r][c], M[10][c]);
                         M[10][c] = 2 * M[10][c] - temp;
@@ -179,11 +180,11 @@ struct PURQSegmentTree {
                 fill(U[i].begin(), U[i].end(), 0);
                 fill(V[i].begin(), V[i].end(), 0);
             }
-            U[0][v % 10] = U[0][10] = U[1][a[k]] = U[1][10] = V[0][10] = V[1][10] = 1;
-            V[0][v % 10] = V[1][a[k]] = -1;
+            U[0][v % 10] = U[0][10] = U[1][A[k]] = U[1][10] = V[0][10] = V[1][10] = 1;
+            V[0][v % 10] = V[1][A[k]] = -1;
 
-            for (int i = k + 1; i <= min((int) a.size() - 1, (b + 1) * block_size); i++) {
-                int c = a[i];
+            for (int i = k + 1; i <= min((int) A.size() - 1, (b + 1) * block_size); i++) {
+                int c = A[i];
                 for (int r = 0; r < 2; r++) {
                     auto temp = exchange(U[r][c], U[r][10]);
                     U[r][10] = 2 * U[r][10] - temp;
@@ -191,7 +192,7 @@ struct PURQSegmentTree {
             }
 
             for (int i = k - 1; i > b * block_size; i--) {
-                int c = a[i];
+                int c = A[i];
                 for (int r = 0; r < 2; r++) {
                     auto temp = V[r][c];
                     V[r][c] = -exchange(V[r][10], temp + 2 * V[r][10]);
@@ -201,8 +202,8 @@ struct PURQSegmentTree {
             for (int i = 0; i <= 10; i++)
                 for (int j = 0; j <= 10; j++) M[i][j] += U[0][i] * V[0][j] - U[1][i] * V[1][j];
 
-            a[k] = v % 10;
-            p = b + size;
+            A[k] = v % 10;
+            p = b + bit_ceil((A.size() + block_size - 2) / block_size);
             return *this;
         }
 
@@ -241,7 +242,7 @@ struct PURQSegmentTree {
         }
     };
 
-    int n;
+    int n, size;
     vector<Monoid> ST;
 
     void pull(int i) {
@@ -252,13 +253,9 @@ struct PURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const int &v) {
-        ST[i] = v;
-    }
-
-    void point_update(int i, const int &v) {
+    void point_update(int i, const T &v) {
         i += size;
-        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
+        for (ST[i] = v; i > 1; i >>= 1) pull(i >> 1);
     }
 
     Monoid range_query(int l, int r) {
@@ -275,14 +272,20 @@ struct PURQSegmentTree {
         return ST[1];
     }
 
-    PURQSegmentTree(int m, const vector<int> &arr, int s) : n(m) {
-        size = bit_ceil((unsigned) n);
-        ST.resize(2 * size);
-        a = arr;
+    PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {}
+
+    template <template <typename...> typename Container, typename... Args>
+    PURQSegmentTree(int n, const Container<T, Args...> &a) : PURQSegmentTree(n) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
+        build();
+    }
+
+    PURQSegmentTree(int n, const vector<int> &a, const vector<int> &arr, int s) : PURQSegmentTree(n) {
+        A = arr;
         block_size = s;
 
         Monoid::p = -1;
-        for (int i = 0; i < n; i++) apply(i + size, i);
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
         Monoid::p = 0;
         build();
     }
@@ -299,13 +302,15 @@ int main() {
     for (int i = 1; i <= n; i++) cin >> a[i];
 
     int size = ceil(sqrt(n)), blocks = (n + size - 1) / size;
-    PURQSegmentTree st(blocks, a, size);
+    vector<int> b(blocks);
+    iota(b.begin(), b.end(), 0);
+    PURQSegmentTree<int> st(blocks, b, a, size);
     cout << st.root_query().M[10][10] << "\n";
     while (q--) {
         int i, v;
         cin >> i >> v;
 
-        if (st.a[i] != v) st.point_update((i - 1) / size, 10 * i + v);
+        if (st.A[i] != v) st.point_update((i - 1) / size, 10 * i + v);
         cout << st.root_query().M[10][10] << "\n";
     }
 }

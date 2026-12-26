@@ -1,13 +1,14 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+template <typename T>
 struct PURQSegmentTree {
     struct Monoid {
         array<array<int, 32>, 3> pos;
 
         Monoid() : pos{} {}
 
-        auto & operator+=(const pair<int, array<int, 3>> &v) {
+        auto & operator=(const T &v) {
             auto &[a, p] = v;
             array<int, 32> parity;
             for (int b = 0; b < 32; b++) parity[b] = (a >> b) & 1;
@@ -40,13 +41,9 @@ struct PURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const pair<int, array<int, 3>> &v) {
-        ST[i] += v;
-    }
-
-    void point_update(int i, const pair<int, array<int, 3>> &v) {
+    void point_update(int i, const T &v) {
         i += size;
-        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
+        for (ST[i] = v; i > 1; i >>= 1) pull(i >> 1);
     }
 
     Monoid & point_query(int i) {
@@ -137,6 +134,12 @@ struct PURQSegmentTree {
     }
 
     PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {}
+
+    template <template <typename...> typename Container, typename... Args>
+    PURQSegmentTree(int n, const Container<T, Args...> &a) : PURQSegmentTree(n) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
+        build();
+    }
 };
 
 template <typename T>
@@ -262,7 +265,7 @@ int main() {
 
         int m = deduped.size(), size = 100;
         vector<array<int, 3>> p(m, {0, 0, 0});
-        PURQSegmentTree st((m + size - 1) / size);
+        PURQSegmentTree<pair<int, array<int, 3>>> st((m + size - 1) / size);
         for (int r = 1; r <= n; r++) {
             int z = a[r - 1];
             st.point_update(z / size, {deduped[z], p[z] = {r, p[z][0], p[z][1]}});

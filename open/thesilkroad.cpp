@@ -1,6 +1,7 @@
 #include <bits/stdc++.h>
 using namespace std;
 
+template <typename T>
 struct PURQSegmentTree {
     struct Monoid {
         static constexpr long long unit = LLONG_MIN / 4;
@@ -13,7 +14,7 @@ struct PURQSegmentTree {
             }
         }
 
-        auto & operator=(const pair<int, int> &v) {
+        auto & operator=(const T &v) {
             auto [d, c] = v;
             for (auto &row : M) row.fill(unit);
 
@@ -71,13 +72,9 @@ struct PURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const pair<int, int> &v) {
-        ST[i] = v;
-    }
-
-    void point_update(int i, const pair<int, int> &v) {
+    void point_update(int i, const T &v) {
         i += size;
-        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
+        for (ST[i] = v; i > 1; i >>= 1) pull(i >> 1);
     }
 
     Monoid & point_query(int i) {
@@ -167,8 +164,11 @@ struct PURQSegmentTree {
         return {0, monoid};
     }
 
-    PURQSegmentTree(int n, const vector<int> &a) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {
-        for (int i = 0; i < a.size(); i++) apply(i + size, {a[i], 0});
+    PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {}
+
+    template <template <typename...> typename Container, typename... Args>
+    PURQSegmentTree(int n, const Container<T, Args...> &a) : PURQSegmentTree(n) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
         build();
     }
 };
@@ -193,7 +193,10 @@ int main() {
     vector<int> dist(n);
     for (int i = 0; i + 1 < n; i++) dist[i] = sorted[i + 1] - sorted[i];
 
-    PURQSegmentTree st(n, dist);
+    vector<pair<int, int>> a(n);
+    for (int i = 0; i < n; i++) a[i] = {dist[i], 0};
+
+    PURQSegmentTree st(n, a);
     for (int i = 0; i < n; i++) {
         int j = lower_bound(sorted.begin(), sorted.end(), x[i]) - sorted.begin();
         st.point_update(j, {dist[j], c[i]});

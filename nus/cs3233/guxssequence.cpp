@@ -134,13 +134,14 @@ struct HierarchicalBitset {
     }
 };
 
+template <typename T>
 struct PersistentPURQSegmentTree {
     struct Monoid {
-        int sum;
+        T sum;
 
-        Monoid(int s = 0) : sum(s) {}
+        Monoid() : sum(0) {}
 
-        auto & operator+=(const int &v) {
+        auto & operator=(const T &v) {
             sum += v;
             return *this;
         }
@@ -161,8 +162,6 @@ struct PersistentPURQSegmentTree {
     vector<Monoid> ST;
     vector<pair<int, int>> children;
 
-    PersistentPURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), roots{0}, ST(1), children{{0, 0}} {}
-
     void pull(int i) {
         auto [cl, cr] = children[i];
         ST[i].combine(ST[cl], ST[cr]);
@@ -173,10 +172,6 @@ struct PersistentPURQSegmentTree {
             children[i] = {i << 1, i << 1 | 1};
             pull(i);
         }
-    }
-
-    void apply(int i, const int &v) {
-        ST[i] += v;
     }
 
     int point_update(int i, const int &v, int pos) {
@@ -194,7 +189,7 @@ struct PersistentPURQSegmentTree {
         children.emplace_back(0, 0);
         ST.emplace_back(ST[i]);
         i = ST.size() - 1;
-        for (apply(i, v); i > root; i--) pull(i - 1);
+        for (ST[i] = v; i > root; i--) pull(i - 1);
         return roots.size() - 1;
     }
 
@@ -334,6 +329,17 @@ struct PersistentPURQSegmentTree {
             i = left[countr_zero((unsigned) k)];
         }
     }
+
+    PersistentPURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), roots{0}, ST(1), children{{0, 0}} {}
+
+    template <template <typename...> typename Container, typename... Args>
+    PersistentPURQSegmentTree(int n, const Container<T, Args...> &a) : PersistentPURQSegmentTree(n) {
+        roots[0] = 1;
+        ST.resize(2 * size);
+        children.resize(2 * size);
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
+        build();
+    }
 };
 
 int main() {
@@ -355,7 +361,7 @@ int main() {
     }
 
     vector<vector<int>> roots(m, {0});
-    PersistentPURQSegmentTree pst(k_max + 1);
+    PersistentPURQSegmentTree<int> pst(k_max + 1);
     HierarchicalBitset bs(n + 1);
     vector<tuple<int, int, int, bool>> values(n + 1);
     bs.insert(0);

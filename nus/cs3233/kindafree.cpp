@@ -12,6 +12,7 @@ void fast_walsh_hadamard_transform(int n, vector<T> &v) {
             }
 }
 
+template <typename T, typename U = int>
 struct RURQSegmentTree {
     static inline array<int, 55> masks, delta;
     static inline vector<vector<int>> indices;
@@ -22,13 +23,13 @@ struct RURQSegmentTree {
 
         Monoid() : sgn{}, sum(0) {}
 
-        auto & operator=(const int &v) {
+        auto & operator=(const T &v) {
             sum = v * v;
             for (int i = 0; i < 55; i++) sgn[i] = popcount((unsigned) v & masks[i]) & 1 ? -1 : 1;
             return *this;
         }
 
-        auto & operator+=(const int &v) {
+        auto & operator+=(const U &v) {
             for (int i : indices[v]) {
                 sum += (long long) sgn[i] * delta[i];
                 sgn[i] = -sgn[i];
@@ -51,7 +52,7 @@ struct RURQSegmentTree {
 
     int n, size, h;
     vector<Monoid> ST;
-    vector<int> lazy;
+    vector<U> lazy;
 
     void pull(int i) {
         ST[i].combine(ST[i << 1], ST[i << 1 | 1]);
@@ -61,7 +62,7 @@ struct RURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const int &v) {
+    void apply(int i, const U &v) {
         ST[i] += v;
         if (i < size) lazy[i] ^= v;
     }
@@ -88,7 +89,7 @@ struct RURQSegmentTree {
         }
     }
 
-    void point_update(int i, const int &v) {
+    void point_update(int i, const U &v) {
         i += size;
         for (int b = h; b; b--) push(i >> b);
         for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
@@ -100,7 +101,7 @@ struct RURQSegmentTree {
         return ST[i];
     }
 
-    void range_update(int l, int r, const int &v) {
+    void range_update(int l, int r, const U &v) {
         if (l >= r) return;
         l += size;
         r += size;
@@ -207,7 +208,7 @@ struct RURQSegmentTree {
         return {0, monoid};
     }
 
-    RURQSegmentTree(int n, const vector<int> &a) : n(n), size(bit_ceil((unsigned) n)), h(__lg(size)), ST(2 * size), lazy(size, 0) {
+    RURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), h(__lg(size)), ST(2 * size), lazy(size, 0) {
         int m = 1 << 10;
         vector<int> f(m);
         for (int i = 0; i < m; i++) f[i] = i * i;
@@ -222,7 +223,10 @@ struct RURQSegmentTree {
                     if (popcount((unsigned) v & mask) & 1) indices[v].emplace_back(i);
                 i++;
             }
+    }
 
+    template <template <typename...> typename Container, typename... Args>
+    RURQSegmentTree(int n, const Container<T, Args...> &a) : RURQSegmentTree(n) {
         for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
         build();
     }

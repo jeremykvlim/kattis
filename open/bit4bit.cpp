@@ -472,13 +472,14 @@ struct MontgomeryModInt {
 constexpr int MOD = 1e9 + 7;
 using modint = MontgomeryModInt<MOD>;
 
+template <typename T>
 struct PersistentPURQSegmentTree {
     struct Monoid {
-        modint sum;
+        T sum;
 
-        Monoid(modint s = 0) : sum(s) {}
+        Monoid() : sum(0) {}
 
-        auto & operator+=(const modint &v) {
+        auto & operator=(const T &v) {
             sum += v;
             return *this;
         }
@@ -498,15 +499,6 @@ struct PersistentPURQSegmentTree {
     vector<Monoid> ST;
     vector<pair<int, int>> children;
 
-    PersistentPURQSegmentTree(int n, const vector<modint> &a) : roots{0}, heights{(int) __lg(bit_ceil((unsigned) n))}, ST(1), children{{0, 0}} {
-        int size = 1 << heights[0];
-        roots[0] = 1;
-        ST.resize(2 * size);
-        children.resize(2 * size);
-        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
-        build();
-    }
-
     void pull(int i) {
         auto [cl, cr] = children[i];
         ST[i].combine(ST[cl], ST[cr]);
@@ -519,11 +511,7 @@ struct PersistentPURQSegmentTree {
         }
     }
 
-    void apply(int i, const modint &v) {
-        ST[i] += v;
-    }
-
-    int point_update(int i, const modint &v, bitset<201> pos) {
+    int point_update(int i, const T &v, bitset<201> pos) {
         heights.emplace_back(heights[i]);
         i = roots[i];
         int root = ST.size();
@@ -539,7 +527,7 @@ struct PersistentPURQSegmentTree {
         children.emplace_back(0, 0);
         ST.emplace_back(ST[i]);
         i = ST.size() - 1;
-        for (apply(i, v); i > root; i--) pull(i - 1);
+        for (ST[i] = v; i > root; i--) pull(i - 1);
         return roots.size() - 1;
     }
 
@@ -628,6 +616,18 @@ struct PersistentPURQSegmentTree {
         pull(roots.back());
         return roots.size() - 1;
     }
+
+    PersistentPURQSegmentTree(int n) : roots{0}, heights{(int) __lg(bit_ceil((unsigned) n))}, ST(1), children{{0, 0}} {}
+
+    template <template <typename...> typename Container, typename... Args>
+    PersistentPURQSegmentTree(int n, const Container<T, Args...> &a) : PersistentPURQSegmentTree(n) {
+        int size = 1 << heights[0];
+        roots[0] = 1;
+        ST.resize(2 * size);
+        children.resize(2 * size);
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
+        build();
+    }
 };
 
 int main() {
@@ -655,7 +655,7 @@ int main() {
         return bs;
     };
 
-    PersistentPURQSegmentTree pst(1, {m});
+    PersistentPURQSegmentTree pst(1, vector<modint>{m});
     for (int i = 1; i <= p; i++) {
         string op;
         int pi;

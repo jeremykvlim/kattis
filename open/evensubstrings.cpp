@@ -12,6 +12,7 @@ void fast_walsh_hadamard_transform(int n, vector<T> &v) {
             }
 }
 
+template <typename T>
 struct PURQSegmentTree {
     static inline array<array<int, 64>, 64> signs;
 
@@ -21,8 +22,8 @@ struct PURQSegmentTree {
 
         Monoid() : count{}, mask(0) {}
 
-        auto & operator=(const char &c) {
-            mask = 1 << (c - 'a');
+        auto & operator=(const T &v) {
+            mask = 1 << (v - 'a');
             count = signs[mask];
             return *this;
         }
@@ -50,13 +51,9 @@ struct PURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const char &v) {
-        ST[i] = v;
-    }
-
-    void point_update(int i, const char &v) {
+    void point_update(int i, const T &v) {
         i += size;
-        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
+        for (ST[i] = v; i > 1; i >>= 1) pull(i >> 1);
     }
 
     Monoid & point_query(int i) {
@@ -146,7 +143,7 @@ struct PURQSegmentTree {
         return {0, monoid};
     }
 
-    PURQSegmentTree(int n, const string &s) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {
+    PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {
         vector<int> f(64);
         for (int mask = 0; mask < 64; mask++) {
             fill(f.begin(), f.end(), 0);
@@ -154,8 +151,11 @@ struct PURQSegmentTree {
             fast_walsh_hadamard_transform(64, f);
             copy(f.begin(), f.end(), signs[mask].begin());
         }
+    }
 
-        for (int i = 0; i < s.size(); i++) apply(i + size, s[i]);
+    template <template <typename...> typename Container, typename... Args>
+    PURQSegmentTree(int n, const Container<T, Args...> &a) : PURQSegmentTree(n) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
         build();
     }
 };

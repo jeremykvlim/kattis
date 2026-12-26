@@ -472,6 +472,7 @@ struct MontgomeryModInt {
 constexpr int MOD = 1e9 + 7;
 using modint = MontgomeryModInt<MOD>;
 
+template <typename T>
 struct PURQSegmentTree {
     static inline vector<modint> p2;
 
@@ -481,8 +482,9 @@ struct PURQSegmentTree {
 
         Monoid() : size(0), pref(0), suff(0), product(1) {}
 
-        auto & operator+=(const int &v) {
-            pref = suff = (product += v);
+        auto & operator=(const T &v) {
+            size = 1;
+            pref = suff = product = v;
             return *this;
         }
 
@@ -511,13 +513,9 @@ struct PURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const int &v) {
-        ST[i] += v;
-    }
-
-    void point_update(int i, const int &v) {
+    void point_update(int i, const T &v) {
         i += size;
-        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
+        for (ST[i] = v; i > 1; i >>= 1) pull(i >> 1);
     }
 
     Monoid & point_query(int i) {
@@ -609,11 +607,12 @@ struct PURQSegmentTree {
 
     PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {
         p2.resize(n + 1, 1);
-        for (int i = 0; i < n; i++) {
-            p2[i + 1] = p2[i] * 2;
-            ST[i + size].size = 1;
-            ST[i + size].product = 0;
-        }
+        for (int i = 0; i < n; i++) p2[i + 1] = p2[i] * 2;
+    }
+
+    template <template <typename...> typename Container, typename... Args>
+    PURQSegmentTree(int n, const Container<T, Args...> &a) : PURQSegmentTree(n) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
         build();
     }
 };
@@ -629,7 +628,8 @@ int main() {
     for (int &ai : a) cin >> ai;
     for (int &bi : b) cin >> bi;
 
-    PURQSegmentTree st(n);
+    vector<int> count(n, 0);
+    PURQSegmentTree st(n, count);
     modint sum = 0;
     vector<int> c(2 * n), indices(2 * n);
     for (int i = 0; i < n; i++) {
@@ -642,7 +642,7 @@ int main() {
 
     for (int i = 0; i < 2 * n; i++) {
         sum -= (st.p2[n] * n + st.root_query().product * n - st.root_query().pref - st.root_query().suff) * (c[indices[i]] - (!i ? 0 : c[indices[i - 1]]));
-        st.point_update(indices[i] / 2, 1);
+        st.point_update(indices[i] / 2, ++count[indices[i] / 2]);
     }
     cout << -sum;
 }

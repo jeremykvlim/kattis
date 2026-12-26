@@ -472,15 +472,15 @@ struct MontgomeryModInt {
 constexpr int MOD = 1e9 + 7;
 using modint = MontgomeryModInt<MOD>;
 
+template <typename T>
 struct PURQSegmentTree {
     struct Monoid {
         modint sum, f;
 
         Monoid() : sum(0), f(1) {}
 
-        auto & operator+=(const int &v) {
-            sum += f * v;
-            f *= (modint) 19 / 20;
+        auto & operator=(const T &v) {
+            tie(sum, f) = v;
             return *this;
         }
 
@@ -507,13 +507,9 @@ struct PURQSegmentTree {
         for (int i = size - 1; i; i--) pull(i);
     }
 
-    void apply(int i, const int &v) {
-        ST[i] += v;
-    }
-
-    void point_update(int i, const int &v) {
+    void point_update(int i, const T &v) {
         i += size;
-        for (apply(i, v); i > 1; i >>= 1) pull(i >> 1);
+        for (ST[i] = v; i > 1; i >>= 1) pull(i >> 1);
     }
 
     Monoid & point_query(int i) {
@@ -604,6 +600,12 @@ struct PURQSegmentTree {
     }
 
     PURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {}
+
+    template <template <typename...> typename Container, typename... Args>
+    PURQSegmentTree(int n, const Container<T, Args...> &a) : PURQSegmentTree(n) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
+        build();
+    }
 };
 
 int main() {
@@ -621,9 +623,11 @@ int main() {
     deduped.erase(unique(deduped.begin(), deduped.end()), deduped.end());
     n = deduped.size();
 
-    PURQSegmentTree st(n);
+    PURQSegmentTree<pair<modint, modint>> st(n);
     for (int ai : a) {
-        st.point_update(lower_bound(deduped.begin(), deduped.end(), ai, greater<>()) - deduped.begin(), ai);
+        int i = lower_bound(deduped.begin(), deduped.end(), ai, greater<>()) - deduped.begin();
+        auto &m = st.point_query(i);
+        st.point_update(i, {m.sum + m.f * ai, m.f * 19 / 20});
         cout << st.root_query().sum << "\n";
     }
 }
