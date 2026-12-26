@@ -137,30 +137,6 @@ struct PURQSegmentTree {
         Matrix<unsigned long long> M;
 
         Monoid() : M(Matrix<unsigned long long>::I(11)) {}
-        Monoid(Monoid &&) = default;
-
-        Monoid(const Monoid &monoid) {
-            if (p <= 1) M = monoid.M;
-            else if (p & 1)
-                for (auto &v : V) {
-                    array<unsigned long long, 11> temp{};
-                    for (int i = 0; i < 11; i++)
-                        if (v[i])
-                            for (int j = 0; j < 11; j++) temp[j] += monoid.M[i][j] * v[i];
-                    v = temp;
-                }
-        }
-
-        auto & operator=(const Monoid &monoid) {
-            if (p <= 1) M = monoid.M;
-            else {
-                p >>= 1;
-                for (int i = 0; i <= 10; i++)
-                    for (int j = 0; j <= 10; j++) M[i][j] += U[0][i] * V[0][j] - U[1][i] * V[1][j];
-            }
-
-            return *this;
-        }
 
         auto & operator=(const T &v) {
             if (p < 0) {
