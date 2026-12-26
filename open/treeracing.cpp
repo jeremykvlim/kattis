@@ -1,7 +1,7 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-template <int BLOCK_SIZE = 32>
+template <int BLOCK_SIZE = 8>
 struct KineticSegmentTree {
     static inline int time, limit;
 
@@ -37,12 +37,6 @@ struct KineticSegmentTree {
             *this = ml.eval(time) > mr.eval(time) ? mr : ml;
             count = ml.count + mr.count;
             melt = min(ml.melt, mr.melt);
-        }
-
-        bool remove(const Monoid &m) {
-            if (index == m.index) return false;
-            count -= m.count;
-            return true;
         }
 
         friend Monoid operator+(Monoid &ml, Monoid &mr) {
@@ -91,18 +85,10 @@ struct KineticSegmentTree {
 
     void point_update(int i, const array<int, 3> &v) {
         int k = i / BLOCK_SIZE + size;
-        auto leaf = leaves[i], prev = ST[k];
+        auto prev = ST[k];
         apply(i, v);
 
-        auto &m = ST[k];
-        if (~leaf.index && !m.remove(leaf)) pull_block(k - size);
-        else {
-            auto temp = m;
-            m = m + leaves[i];
-            m.schedule(temp);
-            m.schedule(leaves[i]);
-        }
-
+        pull_block(k - size);
         for (; k > 1 && ST[k] != prev; k >>= 1) {
             prev = ST[k >> 1];
             pull(k >> 1);
@@ -265,7 +251,7 @@ int main() {
     vector<array<int, 3>> racers(n, {-1, 0, 0});
     for (int i = 0; i < m; i++) racers[in[p[i]]] = {i, t[i], n - depth[p[i]]};
 
-    KineticSegmentTree<8> kst(n, n, racers);
+    KineticSegmentTree kst(n, n, racers);
     sort(x.begin(), x.end(), [&](int a, int b) { return depth[a] > depth[b]; });
     for (int v : x) {
         kst.advance(n - depth[v]);

@@ -1,7 +1,7 @@
 #include <bits/stdc++.h>
 using namespace std;
 
-template <int BLOCK_SIZE = 32>
+template <int BLOCK_SIZE = 8>
 struct KineticSegmentTree {
     static inline int time, limit;
     static inline vector<long long> A;
@@ -39,11 +39,6 @@ struct KineticSegmentTree {
         void combine(const Monoid &ml, const Monoid &mr) {
             *this = ml.eval(time) > mr.eval(time) ? mr : ml;
             melt = min(ml.melt, mr.melt);
-        }
-
-        bool remove(const Monoid &m) {
-            if (index == m.index) return false;
-            return true;
         }
 
         friend Monoid operator+(Monoid &ml, Monoid &mr) {
@@ -92,18 +87,10 @@ struct KineticSegmentTree {
 
     void point_update(int i, const pair<int, long long> &v) {
         int k = i / BLOCK_SIZE + size;
-        auto leaf = leaves[i], prev = ST[k];
+        auto prev = ST[k];
         apply(i, v);
 
-        auto &m = ST[k];
-        if (~leaf.index && !m.remove(leaf)) pull_block(k - size);
-        else {
-            auto temp = m;
-            m = m + leaves[i];
-            m.schedule(temp);
-            m.schedule(leaves[i]);
-        }
-
+        pull_block(k - size);
         for (; k > 1 && ST[k] != prev; k >>= 1) {
             prev = ST[k >> 1];
             pull(k >> 1);
@@ -217,7 +204,7 @@ struct KineticSegmentTree {
         return {0, monoid};
     }
 
-    KineticSegmentTree(int n, int t, const vector<int> &a) : n(n), size(bit_ceil((unsigned) (n + BLOCK_SIZE - 1) / BLOCK_SIZE)), leaves(n), ST(2 * size) {
+    KineticSegmentTree(int n, int t, const vector<long long> &a) : n(n), size(bit_ceil((unsigned) (n + BLOCK_SIZE - 1) / BLOCK_SIZE)), leaves(n), ST(2 * size) {
         time = 0;
         limit = t;
         A = a;
@@ -231,7 +218,7 @@ int main() {
     int n, c;
     cin >> n >> c;
 
-    vector<int> a(n + 1);
+    vector<long long> a(n + 1);
     for (int i = 1; i <= n; i++) cin >> a[i];
 
     vector<long long> s(n + 1, 0);
