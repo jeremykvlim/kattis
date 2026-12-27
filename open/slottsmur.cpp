@@ -53,130 +53,101 @@ struct FenwickTree {
     }
 };
 
-struct PURQSegmentTree {
+template <typename T>
+struct UnilateralPURQSegmentTree {
     struct Monoid {
-        int len, pos_l, pos_r;
-        long long h_max, pref_jump, suff_jump;
+        int h_max, len;
+        long long value;
 
-        Monoid() : len(0), pos_l(-1), pos_r(-1), h_max(-1), pref_jump(0), suff_jump(0) {}
+        Monoid(int h_max = 0, int len = 0, long long value = 0) : h_max(h_max), len(len), value(value) {}
 
-        auto & operator=(const pair<int, int> &v) {
+        auto & operator=(const T &v) {
+            h_max = value = v;
             len = 1;
-            h_max = v.first;
-            pos_l = pos_r = v.second;
             return *this;
         }
 
-        auto & operator+=(const Monoid &monoid) {
-            if (!len) return *this = monoid;
-            if (!monoid.len) return *this;
-
-            len += monoid.len;
-            if (h_max < monoid.h_max) {
-                h_max = monoid.h_max;
-                pos_l = monoid.pos_l;
-                pos_r = monoid.pos_r;
-            } else if (h_max == monoid.h_max) pos_r = monoid.pos_r;
-            return *this;
+        bool covered(const Monoid &m) const {
+            return h_max <= m.h_max;
         }
 
-        friend auto operator+(Monoid ml, const Monoid &mr) {
-            ml += mr;
-            return ml;
+        void absorb(const Monoid &m) {
+            value += (long long) max(h_max, m.h_max) * m.len;
+        }
+
+        void combine(const Monoid &ml, const Monoid &mr) {
+            h_max = max(ml.h_max, mr.h_max);
+            len = ml.len + mr.len;
         }
     };
 
-    int n;
+    int n, size;
     vector<Monoid> ST;
 
-    long long pref_eval(int i, long long h_bound) {
-        if (h_bound >= ST[i].h_max) return h_bound * ST[i].len;
-
-        auto sum = 0LL;
-        while (i < n)
-            if (h_bound < ST[i << 1].h_max) {
-                sum += ST[i].pref_jump;
-                i = i << 1;
-            } else {
-                sum += h_bound * ST[i << 1].len;
+    long long eval(Monoid m, int i) {
+        auto value = 0LL;
+        while (i < size && !ST[i].covered(m))
+            if (ST[i << 1].covered(m)) {
+                m.absorb(ST[i << 1]);
                 i = i << 1 | 1;
-                if (h_bound >= ST[i].h_max) return sum + h_bound * ST[i].len;
+            } else {
+                value += ST[i].value - ST[i << 1].value;
+                i <<= 1;
             }
-        return sum + ST[i].h_max;
+        m.absorb(ST[i]);
+        return value + m.value;
     }
 
-    long long suff_eval(int i, long long h_bound) {
-        if (h_bound >= ST[i].h_max) return h_bound * ST[i].len;
-
-        auto sum = 0LL;
-        while (i < n)
-            if (h_bound < ST[i << 1 | 1].h_max) {
-                sum += ST[i].suff_jump;
-                i = i << 1 | 1;
-            } else {
-                sum += h_bound * ST[i << 1 | 1].len;
-                i = i << 1;
-                if (h_bound >= ST[i].h_max) return sum + h_bound * ST[i].len;
-            }
-        return sum + ST[i].h_max;
+    Monoid extend(const Monoid &ml, int i) {
+        Monoid m;
+        m.combine(ml, ST[i]);
+        m.value = eval(ml, i);
+        return m;
     }
 
     void pull(int i) {
-        ST[i] = ST[i << 1] + ST[i << 1 | 1];
-        ST[i].pref_jump = pref_eval(i << 1 | 1, ST[i << 1].h_max);
-        ST[i].suff_jump = suff_eval(i << 1, ST[i << 1 | 1].h_max);
+        ST[i] = extend(ST[i << 1], i << 1 | 1);
     }
 
     void build() {
-        for (int i = n - 1; i; i--) pull(i);
+        for (int i = size - 1; i; i--) pull(i);
     }
 
-    void point_update(int i, const pair<int, int> &v) {
-        for (ST[i += n] = v; i > 1; i >>= 1) pull(i >> 1);
+    void point_update(int i, const T &v) {
+        i += size;
+        for (ST[i] = v; i > 1; i >>= 1) pull(i >> 1);
     }
 
-    Monoid range_query(int l, int r) {
-        Monoid ml, mr;
-        for (l += n, r += n; l < r; l >>= 1, r >>= 1) {
-            if (l & 1) ml = ml + ST[l++];
-            if (r & 1) mr = ST[--r] + mr;
+    Monoid & point_query(int i) {
+        return ST[i + size];
+    }
+
+    Monoid range_query(int l, int r, Monoid m = {}) {
+        for (l += size, r += size; l < r;) {
+            int b = min(countr_zero((unsigned) l), __lg(r - l));
+            m = extend(m, l >> b);
+            l += 1 << b;
         }
-
-        return ml + mr;
+        return m;
     }
 
-    vector<int> walk(int l, int r) {
-        vector<int> left, right;
-        for (l += n, r += n; l < r; l >>= 1, r >>= 1) {
-            if (l & 1) left.emplace_back(l++);
-            if (r & 1) right.emplace_back(--r);
-        }
-        left.insert(left.end(), right.rbegin(), right.rend());
-        return left;
+    Monoid prefix_query(int r, Monoid m = {}) {
+        return range_query(0, r, m);
     }
 
-    long long pref_sum(int l, int r) {
-        auto h_bound = 0LL;
-        auto path = walk(l - 1, r);
-        return accumulate(path.begin(), path.end(), 0LL, [&](long long sum, int v) {
-            sum += pref_eval(v, h_bound);
-            h_bound = max(h_bound, ST[v].h_max);
-            return sum;
-        });
+    Monoid suffix_query(int l, Monoid m = {}) {
+        return range_query(l, n, m);
     }
 
-    long long suff_sum(int l, int r) {
-        auto h_bound = 0LL;
-        auto path = walk(l - 1, r);
-        return accumulate(path.rbegin(), path.rend(), 0LL, [&](long long sum, int v) {
-            sum += suff_eval(v, h_bound);
-            h_bound = max(h_bound, ST[v].h_max);
-            return sum;
-        });
+    Monoid & root_query() {
+        return ST[1];
     }
 
-    PURQSegmentTree(int n, const vector<pair<int, int>> &a) : n(n), ST(2 * n) {
-        for (int i = 0; i < n; i++) ST[i + n] = a[i];
+    UnilateralPURQSegmentTree(int n) : n(n), size(bit_ceil((unsigned) n)), ST(2 * size) {}
+
+    template <template <typename...> typename Container, typename... Args>
+    UnilateralPURQSegmentTree(int n, const Container<T, Args...> &a) : UnilateralPURQSegmentTree(n) {
+        for (int i = 0; i < a.size(); i++) ST[i + size] = a[i];
         build();
     }
 };
@@ -190,11 +161,12 @@ int main() {
 
     vector<long long> h(n);
     for (auto &hi : h) cin >> hi;
-    FenwickTree<long long> fw(h);
 
-    vector<pair<int, int>> a(n);
-    for (int i = 0; i < n; i++) a[i] = {h[i], i + 1};
-    PURQSegmentTree st(bit_ceil((unsigned) n), a);
+    auto rev = h;
+    reverse(rev.begin(), rev.end());
+
+    FenwickTree<long long> fw(h);
+    UnilateralPURQSegmentTree pref(n, h), suff(n, rev);
     while (q--) {
         int t;
         cin >> t;
@@ -204,8 +176,8 @@ int main() {
             cin >> l >> r;
             l--;
 
-            auto [_, pos_l, pos_r, h_max, __, ___] = st.range_query(l, r);
-            cout << st.pref_sum(l + 1, pos_r) + st.suff_sum(pos_l, r) - (pos_r - pos_l + 1) * h_max - fw.range_sum_query(l, r) << "\n";
+            auto ml = pref.range_query(l, r), mr = suff.range_query(n - r, n - l);
+            cout << ml.value + mr.value - (long long) ml.h_max * ml.len - fw.range_sum_query(l, r) << "\n";
         } else {
             int i, w;
             cin >> i >> w;
@@ -213,7 +185,8 @@ int main() {
 
             h[i] += w;
             fw.update(i, w);
-            st.point_update(i, {h[i], i + 1});
+            pref.point_update(i, h[i]);
+            suff.point_update(n - i - 1, h[i]);
         }
     }
 }
