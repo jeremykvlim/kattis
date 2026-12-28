@@ -124,25 +124,6 @@ T squared_dist(const Point<T> &a, const Point<T> &b = {0, 0}) {
     return (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
 }
 
-template <typename T>
-Point<T> midpoint(const Point<T> &a, const Point<T> &b) {
-    return {a.x + (b.x - a.x) / 2, a.y + (b.y - a.y) / 2};
-}
-
-template <typename T>
-struct Line {
-    Point<T> a, b;
-
-    Line() {}
-    Line(Point<T> a, Point<T> b) : a(a), b(b) {}
-};
-
-template <typename T>
-Line<T> perpendicular_bisector(const Point<T> &a, const Point<T> &b) {
-    Point<T> mp = midpoint(a, b), dir{a.y - b.y, b.x - a.x};
-    return {mp, dir + mp};
-}
-
 int main() {
     ios::sync_with_stdio(false);
     cin.tie(nullptr);
@@ -173,19 +154,18 @@ int main() {
     vector<pair<int, int>> indices;
     for (int i = 0; i < n; i++)
         for (int j = i + 1; j < n; j++) {
-            auto add = [&](const auto &l, const auto &p, auto &coeffs) {
-                auto dir = l.b - l.a;
-                int g = gcd(abs(dir.x), abs(dir.y));
-                dir /= g;
-                int a = dir.y, b = dir.x;
+            auto add = [&](auto dir, const auto &p, auto &coeffs) {
+                auto [a, b] = dir;
                 if (a < 0 || (!a && b < 0)) {
                     a = -a;
                     b = -b;
                 }
-                coeffs.push_back({a, b, a * p.x - b * p.y});
+                coeffs.push_back({a, b, a * p.x + b * p.y});
             };
-            add(Line{points[i], points[j]}, points[i], coeffs1);
-            add(perpendicular_bisector(points[i], points[j]), points[i] + points[j], coeffs2);
+            auto v = points[j] - points[i];
+            v /= gcd(abs(v.x), abs(v.y));
+            add(~v, points[i], coeffs1);
+            add(v, points[i] + points[j], coeffs2);
 
             indices.emplace_back(i, j);
         }

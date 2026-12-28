@@ -701,7 +701,8 @@ struct Line {
 
 template <typename T>
 bool point_on_line(const Line<T> &l, const Point<T> &p, bool include_endpoints = true) {
-    return !sgn(cross(l.b - l.a, p - l.a)) && (dot(l.a - p, l.b - p) < 0 || (include_endpoints && approximately_equal(dot(l.a - p, l.b - p), (T) 0)));
+    auto d = dot(l.a - p, l.b - p);
+    return !cross(l.b - l.a, p - l.a) && (include_endpoints ? d <= 0 : d < 0);
 }
 
 template <typename T>
@@ -843,10 +844,10 @@ int main() {
                 mid = l + (r - l) / 2;
 
                 auto check = [&](__int128 f) -> bool {
-                    if (diff.size() == 1) return p == diff[0] * f;
-                    if (diff.size() == 2) return point_on_line(Line<__int128>{diff[0] * f, diff[1] * f}, p);
+                    for (int k = 0; k < diff.size(); k++) polygon[k] = Point<__int128>(diff[k]) * f;
 
-                    for (int k = 0; k < diff.size(); k++) polygon[k] = diff[k] * f;
+                    if (diff.size() == 1) return p == polygon[0];
+                    if (diff.size() == 2) return point_on_line(Line{polygon[0], polygon[1]}, p);
                     auto [in, on] = point_in_polygon(polygon, p);
                     return in || on;
                 };
