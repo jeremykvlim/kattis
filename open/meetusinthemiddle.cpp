@@ -143,6 +143,11 @@ auto euclidean_dist(const Point<T> &a, const Point<T> &b = {0, 0}) {
 }
 
 template <typename T>
+T squared_dist(const Point<T> &a, const Point<T> &b = {0, 0}) {
+    return (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
+}
+
+template <typename T>
 struct Circle {
     Point<T> origin;
     T radius;
@@ -159,11 +164,13 @@ struct Circle {
     }
 
     bool contains(const Circle &c) const {
-        return sgn(euclidean_dist(origin, c.origin) - radius + c.radius) < 0;
+        auto d = radius - c.radius;
+        return d > 0 && squared_dist(origin, c.origin) < d * d;
     }
 
     bool borders(const Circle &c) const {
-        return !sgn(euclidean_dist(origin, c.origin) - radius + c.radius);
+        auto d = radius - c.radius;
+        return d >= 0 && squared_dist(origin, c.origin) == d * d;
     }
 
     bool encloses(const Circle &c) const {
@@ -178,20 +185,16 @@ pair<bool, bool> point_in_circle(const Circle<T> &c, const Point<T> &p) {
 }
 
 template <typename T>
-vector<Point<T>> circle_circle_intersections(const Circle<T> &c1, const Circle<T> &c2) {
+vector<Point<long double>> circle_circle_intersections(const Circle<T> &c1, const Circle<T> &c2) {
     if (c1 == c2) return {};
 
-    T d = euclidean_dist(c1.origin, c2.origin);
-    if (d > c1.radius + c2.radius || d < abs(c1.radius - c2.radius)) return {};
+    T d = squared_dist(c1.origin, c2.origin), sum = c1.radius + c2.radius, diff = c1.radius - c2.radius;
+    if (d > sum * sum || d < diff * diff) return {};
 
-    T r1_sq = c1.radius * c1.radius, r2_sq = c2.radius * c2.radius,
-      l = (d * d + r1_sq - r2_sq) / (2 * d);
+    Point<long double> v = c2.origin - c1.origin, p = Point<long double>(c1.origin) + v * (d + c1.radius * c1.radius - c2.radius * c2.radius) / (2 * d);
+    if (d == sum * sum) return {p};
 
-    auto v = c2.origin - c1.origin, p = c1.origin + v * l / d;
-    if (d == c1.radius + c2.radius) return {p};
-
-    T h = sqrt(r1_sq - l * l);
-    auto u = ~v, q = u * h / d;
+    auto q = ~v * sqrtl(sum * sum - d) * sqrtl(d - diff * diff) / (2 * d);
     return {p + q, p - q};
 }
 
@@ -202,7 +205,7 @@ int main() {
     int n;
     cin >> n;
 
-    vector<Circle<double>> circles(n);
+    vector<Circle<long double>> circles(n);
     for (auto &[p, r] : circles) cin >> p.x >> p.y >> r;
 
     vector<bool> removed(n, false);
@@ -228,43 +231,29 @@ int main() {
         next:;
     }
 
-    auto enclosed = [&](auto p) {
+    auto enclosed = [&](int a, int b, const auto &p) -> vector<int> {
+        vector<int> voters;
         for (int i : active) {
             auto [in, on] = point_in_circle(circles[i], p);
-            if (!in && !on) return false;
+            if (!in && !on || on && i != a && i < b) return {};
+            if (on) voters.emplace_back(i);
         }
-        return true;
+        return voters;
     };
 
-    vector<Point<double>> points;
+    vector<pair<vector<int>, Point<long double>>> intersections;
     for (int l = 0; l < active.size(); l++)
         for (int r = l + 1; r < active.size(); r++)
-            for (auto p : circle_circle_intersections(circles[active[l]], circles[active[r]]))
-                if (enclosed(p)) points.emplace_back(p);
-    sort(points.begin(), points.end());
-    points.erase(unique(points.begin(), points.end(), [&](auto p1, auto p2) { return approximately_equal(p1.x, p2.x) && approximately_equal(p1.y, p2.y); }), points.end());
-
-    vector<pair<vector<int>, Point<double>>> intersections;
-    for (auto p : points) {
-        vector<int> voters;
-        for (int i : active)
-            if (point_in_circle(circles[i], p).second) voters.emplace_back(i);
-        if (voters.size() < 2) continue;
-        sort(voters.begin(), voters.end());
-        intersections.emplace_back(voters, p);
-    }
+            for (auto p : circle_circle_intersections(circles[active[l]], circles[active[r]])) {
+                auto voters = enclosed(active[l], active[r], p);
+                if (!voters.empty()) intersections.emplace_back(voters, p);
+            }
     if (intersections.empty()) {
         cout << "impossible";
         exit(0);
     }
 
-    sort(intersections.begin(), intersections.end(), [&](const auto &i1, const auto &i2) {
-        auto &[voters1, p1] = i1;
-        auto &[voters2, p2] = i2;
-        if (voters1 != voters2) return voters1 < voters2;
-        int i = voters1[0], j = voters1[1];
-        return (cross(circles[i].origin, circles[j].origin, p1) > 0) > (cross(circles[i].origin, circles[j].origin, p2) > 0);
-    });
+    stable_sort(intersections.begin(), intersections.end(), [&](const auto &i1, const auto &i2) { return i1.first < i2.first; });
 
     cout << "compromise " << intersections.size() << "\n";
     for (auto &[voters, p] : intersections) {

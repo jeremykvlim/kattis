@@ -120,13 +120,13 @@ struct Point {
 };
 
 template <typename T>
-double angle(const Point<T> &p) {
+auto angle(const Point<T> &p) {
     return atan2(p.y, p.x);
 }
 
 template <typename T>
-double euclidean_dist(const Point<T> &a, const Point<T> &b = {0, 0}) {
-    return sqrt((double) (a.x - b.x) * (a.x - b.x) + (double) (a.y - b.y) * (a.y - b.y));
+T squared_dist(const Point<T> &a, const Point<T> &b = {0, 0}) {
+    return (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
 }
 
 template <typename T>
@@ -137,26 +137,40 @@ struct Circle {
     Circle() {}
     Circle(const Point<T> &o, const T &r) : origin(o), radius(r) {}
 
+    bool operator<(const Circle &c) const {
+        return radius != c.radius ? radius < c.radius : origin < c.origin;
+    }
+
     bool operator==(const Circle &c) const {
         return origin == c.origin && radius == c.radius;
+    }
+
+    bool contains(const Circle &c) const {
+        auto d = radius - c.radius;
+        return d > 0 && squared_dist(origin, c.origin) < d * d;
+    }
+
+    bool borders(const Circle &c) const {
+        auto d = radius - c.radius;
+        return d >= 0 && squared_dist(origin, c.origin) == d * d;
+    }
+
+    bool encloses(const Circle &c) const {
+        return contains(c) || borders(c);
     }
 };
 
 template <typename T>
-vector<Point<T>> circle_circle_intersections(const Circle<T> &c1, const Circle<T> &c2) {
+vector<Point<long double>> circle_circle_intersections(const Circle<T> &c1, const Circle<T> &c2) {
     if (c1 == c2) return {};
 
-    T d = euclidean_dist(c1.origin, c2.origin);
-    if (d > c1.radius + c2.radius || d < abs(c1.radius - c2.radius)) return {};
+    T d = squared_dist(c1.origin, c2.origin), sum = c1.radius + c2.radius, diff = c1.radius - c2.radius;
+    if (d > sum * sum || d < diff * diff) return {};
 
-    T r1_sq = c1.radius * c1.radius, r2_sq = c2.radius * c2.radius,
-      l = (d * d + r1_sq - r2_sq) / (2 * d);
+    Point<long double> v = c2.origin - c1.origin, p = Point<long double>(c1.origin) + v * (d + c1.radius * c1.radius - c2.radius * c2.radius) / (2 * d);
+    if (d == sum * sum) return {p};
 
-    auto v = c2.origin - c1.origin, p = c1.origin + v * l / d;
-    if (d == c1.radius + c2.radius) return {p};
-
-    T h = sqrt(r1_sq - l * l);
-    auto u = ~v, q = u * h / d;
+    auto q = ~v * sqrtl(sum * sum - d) * sqrtl(d - diff * diff) / (2 * d);
     return {p + q, p - q};
 }
 
@@ -407,19 +421,19 @@ int main() {
     int n, q;
     cin >> n >> q;
 
-    vector<Circle<double>> circles(n);
+    vector<Circle<long long>> circles(n);
     for (auto &c : circles) cin >> c.origin.x >> c.origin.y >> c.radius;
 
     vector<bool> removed(n, false);
     for (int i = 0; i < n; i++)
         for (int j = 0; j < n; j++)
             if (i != j)
-                if (euclidean_dist(circles[i].origin, circles[j].origin) <= circles[j].radius - circles[i].radius || circles[i] == circles[j] && j < i) {
+                if (circles[j].encloses(circles[i]) && (circles[j].radius > circles[i].radius || j < i)) {
                     removed[i] = true;
                     break;
                 }
 
-    vector<Circle<double>> temp;
+    vector<Circle<long long>> temp;
     for (int i = 0; i < n; i++)
         if (!removed[i]) temp.emplace_back(circles[i]);
     circles = temp;
@@ -429,10 +443,11 @@ int main() {
         vector<pair<double, double>> closed;
         for (int j = 0; j < circles.size(); j++)
             if (i != j) {
-                auto d = euclidean_dist(circles[i].origin, circles[j].origin);
-                if (abs(circles[i].radius - circles[j].radius) < d && d < circles[i].radius + circles[j].radius) {
-                    auto points = circle_circle_intersections(circles[i], circles[j]);
-                    auto l = angle(points[1] - circles[i].origin), r = angle(points[0] - circles[i].origin);
+                auto v = circles[j].origin - circles[i].origin;
+                auto d = squared_dist(v), sum = circles[i].radius + circles[j].radius, diff = circles[i].radius - circles[j].radius;
+                if (diff * diff < d && d < sum * sum) {
+                    auto points = circle_circle_intersections<long long>({{0, 0}, circles[i].radius}, {v, circles[j].radius});
+                    auto l = angle(points[1]), r = angle(points[0]);
                     if (l < r) closed.emplace_back(l, r);
                     else {
                         closed.emplace_back(-M_PI, r);
@@ -451,7 +466,7 @@ int main() {
     }
 
     while (q--) {
-        double x, y, w, h;
+        long long x, y, w, h;
         cin >> x >> y >> w >> h;
 
         vector<array<double, 4>> rectangles;
@@ -459,8 +474,8 @@ int main() {
             auto dy = y + h - o.y;
             if (abs(dy) >= r) continue;
 
-            auto dx = sqrt(r * r - dy * dy), xl = max(x, o.x - dx), xr = min(x + w, o.x + dx);
-            if (xl < xr) rectangles.push_back({xl, xr, y, y + h});
+            auto dx = sqrt(r * r - dy * dy), xl = max((double) x, o.x - dx), xr = min((double) x + w, o.x + dx);
+            if (xl < xr) rectangles.push_back({xl, xr, (double) y, (double) y + h});
         }
 
         auto area = area_of_union_of_rectangles(rectangles);
@@ -470,20 +485,20 @@ int main() {
                 int outside = 0;
                 vector<pair<double, int>> sweep;
                 if (x + R > o.x) {
-                    auto a = acos((x - o.x) / R);
+                    auto a = acos((double) (x - o.x) / R);
                     sweep.emplace_back(-a, -1);
                     sweep.emplace_back(a, 1);
                     outside++;
                 }
 
                 if (x + w - R < o.x) {
-                    auto a = acos((x + w - o.x) / R);
+                    auto a = acos((double) (x + w - o.x) / R);
                     sweep.emplace_back(-a, 1);
                     sweep.emplace_back(a, -1);
                 }
 
                 if (y + R > o.y) {
-                    auto a = asin((y - o.y) / R);
+                    auto a = asin((double) (y - o.y) / R);
                     if (a > 0) {
                         sweep.emplace_back(M_PI - a, 1);
                         outside++;
@@ -493,7 +508,7 @@ int main() {
                 }
 
                 if (y + h - R < o.y) {
-                    auto a = asin((y + h - o.y) / R);
+                    auto a = asin((double) (y + h - o.y) / R);
                     if (a < 0) {
                         sweep.emplace_back(-M_PI - a, -1);
                         outside++;

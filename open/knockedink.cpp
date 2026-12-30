@@ -2,17 +2,6 @@
 using namespace std;
 
 template <typename T>
-bool approximately_equal(const T &v1, const T &v2, double epsilon = 1e-5) {
-    return abs(v1 - v2) <= epsilon;
-}
-
-template <typename T>
-int sgn(const T &v) {
-    if constexpr (!is_floating_point_v<T>) return (v > 0) - (v < 0);
-    else return approximately_equal(v, (T) 0) ? 0 : (v > 0) - (v < 0);
-}
-
-template <typename T>
 struct Point {
     T x, y;
 
@@ -143,6 +132,11 @@ auto euclidean_dist(const Point<T> &a, const Point<T> &b = {0, 0}) {
 }
 
 template <typename T>
+T squared_dist(const Point<T> &a, const Point<T> &b = {0, 0}) {
+    return (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
+}
+
+template <typename T>
 struct Circle {
     Point<T> origin;
     T radius;
@@ -150,12 +144,22 @@ struct Circle {
     Circle() {}
     Circle(const Point<T> &o, const T &r) : origin(o), radius(r) {}
 
+    bool operator<(const Circle &c) const {
+        return radius != c.radius ? radius < c.radius : origin < c.origin;
+    }
+
+    bool operator==(const Circle &c) const {
+        return origin == c.origin && radius == c.radius;
+    }
+
     bool contains(const Circle &c) const {
-        return sgn(euclidean_dist(origin, c.origin) - radius + c.radius) < 0;
+        auto d = radius - c.radius;
+        return d > 0 && squared_dist(origin, c.origin) < d * d;
     }
 
     bool borders(const Circle &c) const {
-        return !sgn(euclidean_dist(origin, c.origin) - radius + c.radius);
+        auto d = radius - c.radius;
+        return d >= 0 && squared_dist(origin, c.origin) == d * d;
     }
 
     bool encloses(const Circle &c) const {
@@ -169,50 +173,31 @@ T area_of_union_of_circles(const vector<Circle<T>> &circles) {
 
     T area = 0;
     for (int i = 0; i < n; i++) {
-        vector<pair<T, T>> intervals{{0, 2 * M_PI}};
+        auto [p, R] = circles[i];
+        vector<pair<T, T>> excluded{{2 * M_PI, 2 * M_PI}};
         for (int j = 0; j < n; j++)
             if (i != j) {
-                auto v = circles[j].origin - circles[i].origin;
-                T d = euclidean_dist(v);
-                if (!sgn(d)) {
-                    if (circles[i].encloses(circles[j]) && (circles[i].radius > circles[j].radius || j > i)) continue;
-                    intervals.clear();
+                auto v = circles[j].origin - p;
+                T d = euclidean_dist(v), sum = R + circles[j].radius, diff = R - circles[j].radius;
+                if (circles[i].encloses(circles[j]) && (R > circles[j].radius || j > i) || sum <= d) continue;
+                if (circles[j].encloses(circles[i])) {
+                    excluded = {{0, 2 * M_PI}};
                     break;
                 }
 
-                T bound = (circles[i].radius * circles[i].radius + d * d - circles[j].radius * circles[j].radius) / (2 * circles[i].radius * d);
-                if (bound >= 1) continue;
-                if (bound <= -1) {
-                    intervals.clear();
-                    break;
-                }
-
-                auto add = [&](const pair<T, T> &interval) {
-                    vector<pair<T, T>> merged;
-                    for (auto [l, r] : intervals) {
-                        T x = max(l, interval.first), y = min(r, interval.second);
-                        if (x < y) merged.emplace_back(x, y);
-                    }
-                    return merged;
-                };
-
-                T a = angle(v), theta = acos(bound),
-                  l = fmod(fmod(a - theta, 2 * M_PI) + 2 * M_PI, 2 * M_PI), r = fmod(fmod(a + theta, 2 * M_PI) + 2 * M_PI, 2 * M_PI);
-
-                if (l > r) intervals = add({r, l});
-                else {
-                    auto temp = add({r, 2 * M_PI});
-                    intervals = add({0, l});
-                    intervals.insert(intervals.end(), temp.begin(), temp.end());
-                }
-                if (intervals.empty()) break;
+                T a = angle(v), theta = 2 * atan(sqrt((sum - d) * (d - diff) / ((sum + d) * (d + diff)))), l = a - theta;
+                if (l < 0) l += 2 * M_PI;
+                T r = l + 2 * theta;
+                excluded.emplace_back(l, r);
+                if (r > 2 * M_PI) excluded.emplace_back(0, r - 2 * M_PI);
             }
+        sort(excluded.begin(), excluded.end());
 
-        for (auto [l, r] : intervals)
-            if (l < r) {
-                auto [p, R] = circles[i];
-                area += 0.5 * (R * p.x * (sin(r) - sin(l)) + R * p.y * (cos(l) - cos(r)) + R * R * (r - l));
-            }
+        T prev = 0;
+        for (auto [l, r] : excluded) {
+            if (prev < l) area += 0.5 * R * (p.x * (sin(l) - sin(prev)) + p.y * (cos(prev) - cos(l)) + R * (l - prev));
+            prev = max(prev, r);
+        }
     }
     return area;
 }

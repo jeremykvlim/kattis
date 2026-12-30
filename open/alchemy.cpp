@@ -131,10 +131,8 @@ struct Point {
 };
 
 template <typename T>
-auto euclidean_dist(const Point<T> &a, const Point<T> &b = {0, 0}) {
-    using U = common_type_t<T, double>;
-    U x = (U) a.x - b.x, y = (U) a.y - b.y;
-    return sqrt(x * x + y * y);
+T squared_dist(const Point<T> &a, const Point<T> &b = {0, 0}) {
+    return (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
 }
 
 template <typename T>
@@ -150,8 +148,22 @@ struct Circle {
         return radius != c.radius ? radius < c.radius : origin < c.origin;
     }
 
+    bool operator==(const Circle &c) const {
+        return origin == c.origin && radius == c.radius;
+    }
+
     bool contains(const Circle &c) const {
-        return sgn(euclidean_dist(origin, c.origin) - radius + c.radius) < 0;
+        auto d = radius - c.radius;
+        return d > 0 && squared_dist(origin, c.origin) < d * d;
+    }
+
+    bool borders(const Circle &c) const {
+        auto d = radius - c.radius;
+        return d >= 0 && squared_dist(origin, c.origin) == d * d;
+    }
+
+    bool encloses(const Circle &c) const {
+        return contains(c) || borders(c);
     }
 };
 
@@ -162,7 +174,7 @@ int main() {
     int n;
     cin >> n;
 
-    vector<Circle<int>> circles(n);
+    vector<Circle<long long>> circles(n);
     vector<array<int, 2>> energy(n + 1);
     for (int i = 1; i <= n; i++) {
         int x, y, r, a, b;

@@ -2,17 +2,6 @@
 using namespace std;
 
 template <typename T>
-bool approximately_equal(const T &v1, const T &v2, double epsilon = 1e-5) {
-    return abs(v1 - v2) <= epsilon;
-}
-
-template <typename T>
-int sgn(const T &v) {
-    if constexpr (!is_floating_point_v<T>) return (v > 0) - (v < 0);
-    else return approximately_equal(v, (T) 0) ? 0 : (v > 0) - (v < 0);
-}
-
-template <typename T>
 struct Point {
     T x, y;
 
@@ -131,86 +120,23 @@ struct Point {
 };
 
 template <typename T>
-T dot(const Point<T> &a, const Point<T> &b) {
-    return (a.x * b.x) + (a.y * b.y);
+T cross(const Point<T> &a, const Point<T> &b, const Point<T> &c) {
+    return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 }
 
 template <typename T>
-auto euclidean_dist(const Point<T> &a, const Point<T> &b = {0, 0}) {
-    using U = common_type_t<T, double>;
-    U x = (U) a.x - b.x, y = (U) a.y - b.y;
-    return sqrt(x * x + y * y);
-}
-
-template <typename T>
-struct Line {
-    Point<T> a, b;
-
-    Line() {}
-    Line(Point<T> a, Point<T> b) : a(a), b(b) {}
-};
-
-template <typename T>
-struct Circle {
-    Point<T> origin;
-    T radius;
-
-    Circle() {}
-    Circle(const Point<T> &o, const T &r) : origin(o), radius(r) {}
-
-    bool operator==(const Circle &c) const {
-        return origin == c.origin && radius == c.radius;
-    }
-};
-
-template <typename T>
-vector<Point<T>> circle_circle_intersections(const Circle<T> &c1, const Circle<T> &c2) {
-    if (c1 == c2) return {};
-
-    T d = euclidean_dist(c1.origin, c2.origin);
-    if (d > c1.radius + c2.radius || d < abs(c1.radius - c2.radius)) return {};
-
-    T r1_sq = c1.radius * c1.radius, r2_sq = c2.radius * c2.radius,
-      l = (d * d + r1_sq - r2_sq) / (2 * d);
-
-    auto v = c2.origin - c1.origin, p = c1.origin + v * l / d;
-    if (d == c1.radius + c2.radius) return {p};
-
-    T h = sqrt(r1_sq - l * l);
-    auto u = ~v, q = u * h / d;
-    return {p + q, p - q};
+T squared_dist(const Point<T> &a, const Point<T> &b = {0, 0}) {
+    return (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y);
 }
 
 template <typename T>
 bool triangles_intersect(const array<Point<T>, 3> &t1, const array<Point<T>, 3> &t2) {
-    array<Point<T>, 6> axes;
-
-    for (int i = 0; i < 3; i++) {
-        auto v1 = t1[(i + 1) % 3] - t1[i], v2 = t2[(i + 1) % 3] - t2[i];
-        axes[i] = ~v1;
-        axes[i + 3] = ~v2;
-    }
-
-    for (auto axis : axes) {
-        T l1 = numeric_limits<T>::infinity(), r1 = -numeric_limits<T>::infinity(),
-          l2 = numeric_limits<T>::infinity(), r2 = -numeric_limits<T>::infinity();
-
-        for (int i = 0; i < 3; i++) {
-            T projection1 = dot(t1[i], axis), projection2 = dot(t2[i], axis);
-            l1 = min(l1, projection1);
-            r1 = max(r1, projection1);
-            l2 = min(l2, projection2);
-            r2 = max(r2, projection2);
-        }
-
-        if (sgn(r1 - l2) <= 0 || sgn(r2 - l1) <= 0) return false;
-    }
-    return true;
-}
-
-template <typename T>
-T heron(T s, T a, T b, T c) {
-    return sqrt(s * (s - a) * (s - b) * (s - c));
+    auto check = [&](const auto &t1, const auto &t2) {
+        for (int i = 0; i < 3; i++)
+            if (all_of(t2.begin(), t2.end(), [&](const auto &p) { return cross(t1[i], t1[(i + 1) % 3], p) <= 0; })) return true;
+        return false;
+    };
+    return !check(t1, t2) && !check(t2, t1);
 }
 
 int main() {
@@ -220,93 +146,61 @@ int main() {
     int t;
     cin >> t;
 
-    vector<array<long double, 3>> triangles(4);
+    vector<array<long long, 3>> sides(4);
     while (t--) {
-        for (auto &[a, b, c] : triangles) {
+        auto len = 0LL;
+        bool valid = true;
+        vector<long long> area(4);
+        for (int i = 0; i < 4; i++) {
+            auto &[a, b, c] = sides[i];
             cin >> a >> b >> c;
 
-            a = sqrtl(a);
-            b = sqrtl(b);
-            c = sqrtl(c);
+            auto d = 4 * a * b - (a + b - c) * (a + b - c);
+            len += area[i] = llround(sqrtl(d));
+            if (area[i] * area[i] != d) valid = false;
+            sort(sides[i].begin(), sides[i].end());
         }
 
-        auto total = 0.L;
-        vector<long double> area(4);
-        for (int i = 0; i < 4; i++) {
-            sort(triangles[i].begin(), triangles[i].end());
-            auto [a, b, c] = triangles[i];
-            auto s = (a + b + c) / 2;
-            total += area[i] = heron(s, a, b, c);
-        }
-
-        if (abs(llround(total) - total) > total * 1e-9) {
+        if (!valid || len % 4) {
             cout << "0\n";
             continue;
         }
+        len /= 4;
 
-        auto len = sqrtl(llround(total));
-        vector<int> order{0, 1, 2, 3};
-        sort(order.begin(), order.end(), [&](int i, int j) {
-            return area[i] != area[j] ? area[i] > area[j] : triangles[i][2] > triangles[j][2];
-        });
-
-        vector<vector<array<long double, 3>>> perms(4);
-        for (int i = 0; i < 4; i++) {
-            auto triangle = triangles[i];
-            do perms[i].emplace_back(triangle);
-            while (next_permutation(triangle.begin(), triangle.end()));
-        }
-
-        vector<array<Point<long double>, 3>> prev;
-        vector<Line<long double>> edges{{{0, 0}, {len, 0}}, {{len, 0}, {len, len}}, {{len, len}, {0, len}}, {{0, len}, {0, 0}}};
+        vector<Point<long long>> points{{0, 0}, {len, 0}, {len, len}, {0, len}};
+        vector<array<Point<long long>, 3>> prev;
         auto dfs = [&](auto &&self, int mask = 0) -> bool {
             if (mask == 15) return true;
 
-            int n = edges.size();
-            for (int i = 0; i < n; i++) {
-                auto e1 = edges[i], e2 = edges.back();
-                swap(edges[i], edges.back());
-                edges.pop_back();
-                for (int j = 0; j < 2; j++) {
-                    auto [a, b] = e1;
-                    if (j) swap(a, b);
-                    auto v = b - a;
+            int n = points.size();
+            for (int i = 0; i < n; i++)
+                for (int j = 0; j < n; j++)
+                    if (mask || !(i || j != 1)) {
+                        auto p = points[i], q = points[j], v = q - p;
+                        for (int k = 0; k < 4; k++)
+                            if (!((mask >> k) & 1)) {
+                                auto side = sides[k];
+                                do {
+                                    auto [a, b, c] = side;
+                                    if (squared_dist(v) != len * a) continue;
 
-                    for (int k = 0; k < 4; k++)
-                        if (!((mask >> k) & 1)) {
-                            for (auto p : perms[order[k]]) {
-                                auto d = euclidean_dist(a, b);
-                                if (sgn(d - p[0]) == 1) continue;
+                                    auto d = v * (a + b - c) + ~v * area[k];
+                                    if (d.x % (2 * a) || d.y % (2 * a)) continue;
 
-                                auto points = circle_circle_intersections(Circle<long double>{a, p[1]}, Circle<long double>{a + v * p[0] / d, p[2]});
-                                if (points.size() < 2) continue;
+                                    auto r = p + d / (2 * a);
+                                    if (r.x < 0 || r.x > len || r.y < 0 || r.y > len) continue;
 
-                                array<Point<long double>, 3> triangle{a, a + v * p[0] / d, points[j]};
-                                if (sgn(min({triangle[0].x, triangle[1].x, triangle[2].x, triangle[0].y, triangle[1].y, triangle[2].y})) == -1 ||
-                                    sgn(max({triangle[0].x, triangle[1].x, triangle[2].x, triangle[0].y, triangle[1].y, triangle[2].y}) - len) == 1) goto next;
+                                    array<Point<long long>, 3> triangle{p, q, r};
+                                    if (any_of(prev.begin(), prev.end(), [&](const auto &tri) { return triangles_intersect(tri, triangle); })) continue;
 
-                                for (auto tri : prev)
-                                    if (triangles_intersect(tri, triangle)) goto next;
-
-                                prev.emplace_back(triangle);
-                                if (j) {
-                                    edges.emplace_back(triangle[2], triangle[0]);
-                                    edges.emplace_back(triangle[1], triangle[2]);
-                                } else {
-                                    edges.emplace_back(triangle[0], triangle[2]);
-                                    edges.emplace_back(triangle[2], triangle[1]);
-                                }
-                                if (self(self, mask | (1 << k))) return true;
-                                edges.pop_back();
-                                edges.pop_back();
-                                prev.pop_back();
-                                next:;
+                                    points.emplace_back(r);
+                                    prev.emplace_back(triangle);
+                                    if (self(self, mask | (1 << k))) return true;
+                                    points.pop_back();
+                                    prev.pop_back();
+                                } while (next_permutation(side.begin(), side.end()));
                             }
-                        }
-                }
-                edges.emplace_back(e2);
-                edges[i] = e1;
-            }
+                    }
             return false;
         };
         cout << dfs(dfs) << "\n";
