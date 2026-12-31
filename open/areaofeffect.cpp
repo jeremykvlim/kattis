@@ -146,6 +146,28 @@ struct Circle {
 
     Circle() {}
     Circle(const Point<T> &o, const T &r) : origin(o), radius(r) {}
+
+    bool operator<(const Circle &c) const {
+        return radius != c.radius ? radius < c.radius : origin < c.origin;
+    }
+
+    bool operator==(const Circle &c) const {
+        return origin == c.origin && radius == c.radius;
+    }
+
+    bool contains(const Circle &c) const {
+        auto d = radius - c.radius;
+        return d > 0 && squared_dist(origin, c.origin) < d * d;
+    }
+
+    bool borders(const Circle &c) const {
+        auto d = radius - c.radius;
+        return d >= 0 && squared_dist(origin, c.origin) == d * d;
+    }
+
+    bool encloses(const Circle &c) const {
+        return contains(c) || borders(c);
+    }
 };
 
 int main() {
@@ -178,32 +200,38 @@ int main() {
                 if (dist > 4 * R * R) continue;
 
                 auto v = minions[j] - minions[i];
-                auto bounds = [&](auto v, auto limit) -> pair<Point<double>, Point<double>> {
+                auto bounds = [&](auto v, auto limit, auto h) -> pair<Point<double>, Point<double>> {
                     auto d = dot(v, v);
-                    auto perp = ~v * sqrt(max(0., d - limit * limit));
+                    auto perp = ~v * sqrt(h);
                     return {(v * limit - perp) / d, (v * limit + perp) / d};
                 };
-                auto [l, r] = bounds(v, dist / (2 * R));
+                auto [l, r] = bounds(v, dist / (2 * R), dist * (4. * R * R - dist) / (4. * R * R));
                 bool skip = false;
                 for (int k = 0; k < n; k++) {
                     auto u = v * p[k] - displacement[k] * dist;
-                    auto limit = dist * villages[k].radius;
-                    
-                    bool valid_l = dot(l, u) >= limit, valid_r = dot(r, u) >= limit;
+                    auto len = sqrt(dot(u, u)), limit = dist * villages[k].radius / len, h = dist * p[k] * (p[k] - 2 * dot(v, displacement[k]) + dist) / (len * len);
+                    u /= len;
+
+                    bool valid_l = dot(l, u) >= limit - 1e-11, valid_r = dot(r, u) >= limit - 1e-11;
                     if (valid_l && valid_r) continue;
-                    else if (!valid_l && valid_r) l = bounds(u, limit).first;
-                    else if (valid_l && !valid_r) r = bounds(u, limit).second;
+                    else if (!valid_l && valid_r) l = bounds(u, limit, h).first;
+                    else if (valid_l && !valid_r) r = bounds(u, limit, h).second;
                     else {
-                        if (cross(l, u) < -1e-7 || cross(u, r) < -1e-7) {
+                        if (cross(l, u) <= 1e-11 || cross(u, r) <= 1e-11) {
                             skip = true;
                             break;
                         }
-                        tie(l, r) = bounds(u, limit);
+                        tie(l, r) = bounds(u, limit, h);
                     }
                 }
                 if (skip) continue;
                 auto al = angle(l), ar = angle(r);
-                if (al > ar) count++;
+                if (al + M_PI <= 1e-11) al = M_PI;
+                if (ar + M_PI <= 1e-11) ar = M_PI;
+                if (al > ar) {
+                    if (ar > al - M_PI) ar = al;
+                    else count++;
+                }
                 sweep.emplace_back(al, 1);
                 sweep.emplace_back(ar, -1);
             }
