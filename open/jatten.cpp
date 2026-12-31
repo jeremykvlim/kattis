@@ -2,11 +2,6 @@
 using namespace std;
 
 template <typename T>
-bool approximately_equal(const T &v1, const T &v2, double epsilon = 1e-5) {
-    return abs(v1 - v2) <= epsilon;
-}
-
-template <typename T>
 struct Point {
     T x, y;
 
@@ -136,7 +131,7 @@ T squared_dist(const Point<T> &a, const Point<T> &b = {0, 0}) {
 
 template <typename T>
 bool collinear(const Point<T> &a, const Point<T> &b, const Point<T> &c) {
-    return approximately_equal(cross(a, b, c), (T) 0);
+    return !cross(a, b, c);
 }
 
 int main() {
@@ -144,7 +139,7 @@ int main() {
     cin.tie(nullptr);
 
     int n, m;
-    Point<long long> p1, p2;;
+    Point<long long> p1, p2;
     cin >> n >> m >> p1.x >> p1.y >> p2.x >> p2.y;
 
     auto obtuse = [&](const Point<long long> &a, const Point<long long> &b, const Point<long long> &c) -> bool {

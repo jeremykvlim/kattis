@@ -2,17 +2,6 @@
 using namespace std;
 
 template <typename T>
-bool approximately_equal(const T &v1, const T &v2, double epsilon = 1e-5) {
-    return abs(v1 - v2) <= epsilon;
-}
-
-template <typename T>
-int sgn(const T &v) {
-    if constexpr (!is_floating_point_v<T>) return (v > 0) - (v < 0);
-    else return approximately_equal(v, (T) 0) ? 0 : (v > 0) - (v < 0);
-}
-
-template <typename T>
 struct Point {
     T x, y;
 
@@ -142,7 +131,7 @@ T cross(const Point<T> &a, const Point<T> &b) {
 
 template <typename T>
 bool collinear(const Point<T> &a, const Point<T> &b) {
-    return !sgn(cross(a, b));
+    return !cross(a, b);
 }
 
 template <typename T>
