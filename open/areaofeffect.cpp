@@ -239,7 +239,7 @@ int main() {
         destroyed = max(destroyed, count);
         for (int l = 0, r = 0; l < sweep.size(); l = r) {
             int add = 0, remove = 0;
-            for (; r < sweep.size() && sweep[l].first == sweep[r].first; r++)
+            for (; r < sweep.size() && sweep[l].first <= sweep[r].first + 1e-11; r++)
                 if (sweep[r].second > 0) add++;
                 else remove++;
 
