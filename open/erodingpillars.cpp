@@ -203,7 +203,7 @@ struct DelaunayTriangulation {
             yr = max(yr, y);
         }
 
-        T span = max(xr - xl, yr - yl), delta = 20 * span, xm = xl + (xr - xl) / 2, ym = yl + (yr - yl) / 2;
+        T span = max(xr - xl, yr - yl), delta = 4 * span, xm = xl + (xr - xl) / 2, ym = yl + (yr - yl) / 2;
         if (!span) {
             for (int i = 1; i < n; i++) delaunay_edges.emplace_back(i, 0);
             return;
@@ -236,6 +236,8 @@ struct DelaunayTriangulation {
         bowyer_watson(order);
 
         for (int i = 0; i < triangles.size(); i++) {
+            if (triangles[i][0] < 0) continue;
+
             for (int e = 0; e < 3; e++)
                 if (adj_list[i][e] < i) delaunay_edges.emplace_back(triangles[i][next(e)], triangles[i][prev(e)]);
 
@@ -246,8 +248,9 @@ struct DelaunayTriangulation {
     }
 
     void bowyer_watson(const vector<int> &order) {
-        vector<pair<int, int>> boundary;
-        vector<int> cavity;
+        int n = points.size() - 3;
+        vector<pair<int, int>> boundary, outer(n + 3);
+        vector<int> cavity, seen(2 * order.size() + 1, -1);
         for (int v = 0; int p : order) {
             for (;;) {
                 auto [a, b, c] = triangles[v];
@@ -259,30 +262,44 @@ struct DelaunayTriangulation {
                 v = adj_list[v][e];
             }
 
-            boundary.clear();
+            auto inside = [&](int u) {
+                auto [a, b, c] = triangles[u];
+                auto q = points[a] - points[p], r = points[b] - points[p], s = points[c] - points[p];
+                auto x = cross(r, s), y = cross(s, q), z = cross(q, r);
+                if (a >= n || b >= n || c >= n) {
+                    T d = (a >= n ? x : 0) + (b >= n ? y : 0) + (c >= n ? z : 0);
+                    if (d) return d > 0;
+                }
+                return dot(q, q) * x + dot(r, r) * y + dot(s, s) * z > 0;
+            };
+
             cavity = {v};
-            auto dfs = [&](auto &&self, int v, int e) -> void {
-                int t = triangles[v][next(e)], u = adj_list[v][e];
-                if (u >= 0) {
-                    auto [a, b, c] = triangles[u];
-                    Point<long double> q = points[a] - points[p], r = points[b] - points[p], s = points[c] - points[p];
-                    if (dot(q, q) * cross(r, s) + dot(r, r) * cross(s, q) + dot(s, s) * cross(q, r) > 0) {
-                        e = edge(u, t);
+            seen[v] = p;
+            for (int i = 0; i < cavity.size(); i++)
+                for (int e = 0; e < 3; e++) {
+                    int t = cavity[i], u = adj_list[t][e];
+                    if (u < 0 || seen[u] == p) continue;
+                    if (cross(points[triangles[t][next(e)]], points[triangles[t][prev(e)]], points[p]) <= 0 || inside(u)) {
                         cavity.emplace_back(u);
-                        self(self, u, next(e));
-                        self(self, u, prev(e));
-                        return;
+                        seen[u] = p;
                     }
                 }
-                boundary.emplace_back(u, t);
-            };
-            for (int e = 0; e < 3; e++) dfs(dfs, v, e);
+
+            int start = -1;
+            for (int t : cavity)
+                for (int e = 0; e < 3; e++) {
+                    int u = adj_list[t][e];
+                    if (u < 0 || seen[u] != p) outer[start = triangles[t][next(e)]] = {u, triangles[t][prev(e)]};
+                }
+
+            boundary.clear();
+            for (int t = start; boundary.empty() || t != start; t = outer[t].second) boundary.emplace_back(outer[t].first, t);
 
             int m = boundary.size(), s = triangles.size();
-            cavity.emplace_back(s);
-            cavity.emplace_back(s + 1);
-            triangles.resize(s + 2);
-            adj_list.resize(s + 2);
+            for (; cavity.size() < m; s++) cavity.emplace_back(s);
+            triangles.resize(s);
+            adj_list.resize(s);
+            for (int i = m; i < cavity.size(); i++) triangles[cavity[i]] = adj_list[cavity[i]] = {-1, -1, -1};
             for (int i = 0; i < m; i++) {
                 int j = i + 1 == m ? 0 : i + 1;
                 v = cavity[i];
