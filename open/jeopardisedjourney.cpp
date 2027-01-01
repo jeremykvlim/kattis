@@ -362,15 +362,13 @@ struct RURQSegmentTree {
 
 vector<bool> tarjan(int n, vector<vector<int>> &adj_list) {
     vector<int> order(n, 0), low(n, 0);
-    vector<bool> stacked(n, false), bc(n, false);
+    vector<bool> bc(n, false);
     stack<int> st;
     int count = 0;
 
     auto dfs = [&](auto &&self, int v, int prev = -1) -> void {
         order[v] = low[v] = ++count;
         st.emplace(v);
-        stacked[v] = true;
-
         for (int u : adj_list[v])
             if (u != prev) {
                 if (!order[u]) {
@@ -382,7 +380,7 @@ vector<bool> tarjan(int n, vector<vector<int>> &adj_list) {
                             st.pop();
                             if (!~prev) bc[t] = true;
                         }
-                } else if (stacked[u]) low[v] = min(low[v], order[u]);
+                } else low[v] = min(low[v], order[u]);
             }
     };
     dfs(dfs, n - 1);

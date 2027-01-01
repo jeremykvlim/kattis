@@ -155,7 +155,7 @@ Point<T> midpoint(const Point<T> &a, const Point<T> &b) {
 template <typename T, typename W>
 Point<T> circumcenter(const array<pair<Point<T>, int>, 3> &triangle, W &&weight) {
     auto [a, b, c] = triangle;
-    Point<T> ab = a.first - b.first, bc = b.first - c.first, ca = c.first - a.first;
+    auto ab = a.first - b.first, bc = b.first - c.first, ca = c.first - a.first;
 
     T A = squared_dist(a.first) - weight(a), B = squared_dist(b.first) - weight(b), C = squared_dist(c.first) - weight(c), d = 2 * cross(a.first, b.first, c.first);
     return {(A * bc.y + B * ca.y + C * ab.y) / d, (A * (-bc.x) + B * (-ca.x) + C * (-ab.x)) / d};

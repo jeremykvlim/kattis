@@ -181,9 +181,7 @@ bool collinear(const Point3D<T> &a, const Point3D<T> &b, const Point3D<T> &c) {
 
 template <typename T>
 bool coplanar(const Point3D<T> &a, const Point3D<T> &b, const Point3D<T> &c, const Point3D<T> &d) {
-    if (collinear(a, b, c)) return true;
-    auto p = cross(a, b, c);
-    return sgn(abs(dot(p, d - a)) / euclidean_dist(p) - max({euclidean_dist(a, b), euclidean_dist(a, c), euclidean_dist(a, d)})) <= 0;
+    return !dot(cross(a, b, c), d - a);
 }
 
 template <typename T>

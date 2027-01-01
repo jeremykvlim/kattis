@@ -160,7 +160,7 @@ T squared_dist(const Point<T> &a, const Point<T> &b = {0, 0}) {
 template <typename T, typename W>
 Point<T> circumcenter(const array<pair<Point<T>, int>, 3> &triangle, W &&weight) {
     auto [a, b, c] = triangle;
-    Point<T> ab = a.first - b.first, bc = b.first - c.first, ca = c.first - a.first;
+    auto ab = a.first - b.first, bc = b.first - c.first, ca = c.first - a.first;
 
     T A = squared_dist(a.first) - weight(a), B = squared_dist(b.first) - weight(b), C = squared_dist(c.first) - weight(c), d = 2 * cross(a.first, b.first, c.first);
     return {(A * bc.y + B * ca.y + C * ab.y) / d, (A * (-bc.x) + B * (-ca.x) + C * (-ab.x)) / d};
@@ -200,35 +200,22 @@ Line<T> power_bisector(const Point<T> &a, const Point<T> &b, T za, T zb) {
     return {p, {p.x - v.y, p.y + v.x}};
 }
 
-template <typename... I>
-unsigned long long hilbert_index(I... c) {
-    using T = common_type_t<I...>;
-
-    constexpr int D = sizeof...(I);
-    array<T, D> coords{(T) c...};
-    T c_max = max({c...});
-    int b = 0;
-    if (c_max)
-        while (c_max >>= 1) b++;
-
-    for (T mask = ((T) 1) << b; mask > 1; mask >>= 1)
-        for (int i = D - 1; ~i; i--)
-            if (coords[i] & mask) coords[0] ^= mask - 1;
-            else {
-                T m = (coords[0] ^ coords[i]) & (mask - 1);
-                coords[0] ^= m;
-                coords[i] ^= m;
-            }
-
-    for (int i = 1; i < D; i++) coords[i] ^= coords[i - 1];
-    T m = 0;
-    for (T mask = ((T) 1) << b; mask > 1; mask >>= 1)
-        if (coords[D - 1] & mask) m ^= mask - 1;
-    for (int i = 0; i < D; i++) coords[i] ^= m;
-
+template <typename T, typename... I>
+unsigned long long hilbert_index(T a, I... c) {
     auto h = 0ULL;
-    for (; ~b; b--)
-        for (int i = 0; i < D; i++) h = (h << 1) | ((coords[i] >> b) & 1);
+    T flip = 0;
+    for (int b = bit_width((unsigned long long) max({a, c...})) - 1; ~b; b--) {
+        T mask = (((T) 1) << b) - 1, gray = 0;
+        auto step = [&](T &v) {
+            T bit = (v >> b) & 1, m = (a ^ v) & mask & (bit - 1);
+            a ^= m | (mask & -bit);
+            v ^= m;
+            h = (h << 1) | ((gray ^= bit) ^ flip);
+        };
+        step(a);
+        (step(c), ...);
+        flip ^= gray;
+    }
     return h;
 }
 
