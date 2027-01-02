@@ -125,7 +125,7 @@ T cross(const Point<T> &a, const Point<T> &b, const Point<T> &c) {
 }
 
 template <typename T, int sign = -1, bool collinear = false>
-struct MonotonicHull : deque<Point<T>> {
+struct MonotonicHull : vector<Point<T>> {
     bool violates(const auto &a, const auto &b, const auto &c) {
         auto cp = cross(a, b, c);
         if constexpr (sign < 0) cp = -cp;
@@ -133,8 +133,8 @@ struct MonotonicHull : deque<Point<T>> {
     }
 
     void add(const auto &p) {
-        while (this->size() > 1 && violates((*this)[1], (*this)[0], p)) this->pop_front();
-        this->emplace_front(p);
+        while (this->size() > 1 && violates((*this)[this->size() - 2], this->back(), p)) this->pop_back();
+        this->emplace_back(p);
     }
 };
 
@@ -207,7 +207,7 @@ int main() {
             if (cost[i] != 1e18) hull.add(Point<long long>(i, cost[i]));
 
         vector<AffineFunction<long long>> functions;
-        for (auto it = hull.rbegin(); it != hull.rend(); it++) functions.emplace_back(it->x, it->y);
+        for (auto [x, y] : hull) functions.emplace_back(x, y);
 
         vector<long long> threshold(functions.size(), 0);
         for (int i = 1; i < functions.size(); i++) {

@@ -139,7 +139,7 @@ T x_intercept(const Line<T> &l) {
 }
 
 template <typename T, int sign = -1, bool collinear = false>
-struct MonotonicHull : deque<Point<T>> {
+struct MonotonicHull : vector<Point<T>> {
     bool violates(const auto &a, const auto &b, const auto &c) {
         auto cp = cross(a, b, c);
         if constexpr (sign < 0) cp = -cp;
@@ -147,8 +147,8 @@ struct MonotonicHull : deque<Point<T>> {
     }
 
     void add(const auto &p) {
-        while (this->size() > 1 && violates((*this)[1], (*this)[0], p)) this->pop_front();
-        this->emplace_front(p);
+        while (this->size() > 1 && violates((*this)[this->size() - 2], this->back(), p)) this->pop_back();
+        this->emplace_back(p);
     }
 };
 
@@ -160,7 +160,7 @@ int kattis(int n, int h, int x[], int y[], int z[]) {
         lower.add(Point<long long>(x[i], y[i]));
         if (z[i]) {
             double l = 0, r = x[n - 1];
-            if (lower.size() > 1 && lower[1].y > lower[0].y) l = max(l, x_intercept(Line<double>({lower[1].x, lower[1].y - h}, {lower[0].x, lower[0].y - h})));
+            if (lower.size() > 1 && lower[lower.size() - 2].y > lower.back().y) l = max(l, x_intercept(Line<double>({lower[lower.size() - 2].x, lower[lower.size() - 2].y - h}, {lower.back().x, lower.back().y - h})));
             intervals.emplace_back(l, r);
         }
     }
@@ -169,7 +169,7 @@ int kattis(int n, int h, int x[], int y[], int z[]) {
     for (int i = n - 1, j = intervals.size() - 1; ~i && ~j; i--) {
         upper.add(Point<long long>(x[i], y[i]));
         if (z[i]) {
-            if (upper.size() > 1 && upper[1].y > upper[0].y) intervals[j].second = min(intervals[j].second, x_intercept(Line<double>({upper[1].x, upper[1].y - h}, {upper[0].x, upper[0].y - h})));
+            if (upper.size() > 1 && upper[upper.size() - 2].y > upper.back().y) intervals[j].second = min(intervals[j].second, x_intercept(Line<double>({upper[upper.size() - 2].x, upper[upper.size() - 2].y - h}, {upper.back().x, upper.back().y - h})));
             j--;
         }
     }

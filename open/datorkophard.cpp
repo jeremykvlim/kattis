@@ -518,7 +518,7 @@ T cross(const Point<T> &a, const Point<T> &b, const Point<T> &c) {
 }
 
 template <typename T, int sign = -1, bool collinear = false>
-struct MonotonicHull : deque<Point<T>> {
+struct MonotonicHull : vector<Point<T>> {
     bool violates(const auto &a, const auto &b, const auto &c) {
         auto cp = cross(a, b, c);
         if constexpr (sign < 0) cp = -cp;
@@ -526,8 +526,8 @@ struct MonotonicHull : deque<Point<T>> {
     }
 
     void add(const auto &p) {
-        while (this->size() > 1 && violates((*this)[1], (*this)[0], p)) this->pop_front();
-        this->emplace_front(p);
+        while (this->size() > 1 && violates((*this)[this->size() - 2], this->back(), p)) this->pop_back();
+        this->emplace_back(p);
     }
 
     bool query(const Point<T> &p, const T &scale) const {
@@ -535,11 +535,11 @@ struct MonotonicHull : deque<Point<T>> {
         while (l + 1 < r) {
             m = l + (r - l) / 2;
 
-            if (scale * (*this)[m].x >= p.x) l = m;
+            if (scale * (*this)[m].x < p.x) l = m;
             else r = m;
         }
 
-        auto left = (*this)[l], right = (*this)[l + 1], v = left - right;
+        auto left = (*this)[r], right = (*this)[r - 1], v = left - right;
         return cross(v, p) >= scale * cross(v, right);
     }
 };

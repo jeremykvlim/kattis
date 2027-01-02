@@ -130,7 +130,7 @@ T cross(const Point<T> &a, const Point<T> &b, const Point<T> &c) {
 }
 
 template <typename T, int sign = -1, bool collinear = false>
-struct MonotonicHull : deque<Point<T>> {
+struct MonotonicHull : vector<Point<T>> {
     bool violates(const auto &a, const auto &b, const auto &c) {
         auto cp = cross(a, b, c);
         if constexpr (sign < 0) cp = -cp;
@@ -138,8 +138,8 @@ struct MonotonicHull : deque<Point<T>> {
     }
 
     void add(const auto &p) {
-        while (this->size() > 1 && violates((*this)[1], (*this)[0], p)) this->pop_front();
-        this->emplace_front(p);
+        while (this->size() > 1 && violates((*this)[this->size() - 2], this->back(), p)) this->pop_back();
+        this->emplace_back(p);
     }
 };
 
@@ -161,11 +161,11 @@ int main() {
     MonotonicHull<long long> W_to_E, E_to_W;
     for (int i = 0; i < n; i++) {
         W_to_E.add(reflected[i]);
-        if (W_to_E.size() > 1 && W_to_E[1].y > reflected[i].y) hours[i] -= angle(W_to_E[1] - reflected[i]) * 12 / M_PI;
+        if (W_to_E.size() > 1 && W_to_E[W_to_E.size() - 2].y > reflected[i].y) hours[i] -= angle(W_to_E[W_to_E.size() - 2] - reflected[i]) * 12 / M_PI;
     }
     for (int i = n - 1; ~i; i--) {
         E_to_W.add(points[i]);
-        if (E_to_W.size() > 1 && E_to_W[1].y > points[i].y) hours[i] -= angle(E_to_W[1] - points[i]) * 12 / M_PI;
+        if (E_to_W.size() > 1 && E_to_W[E_to_W.size() - 2].y > points[i].y) hours[i] -= angle(E_to_W[E_to_W.size() - 2] - points[i]) * 12 / M_PI;
     }
     for (auto h : hours) cout << fixed << setprecision(4) << h << "\n";
 }

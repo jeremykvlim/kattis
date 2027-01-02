@@ -131,7 +131,7 @@ T cross(const Point<T> &a, const Point<T> &b, const Point<T> &c) {
 }
 
 template <typename T, int sign = -1, bool collinear = false>
-struct MonotonicHull : deque<Point<T>> {
+struct MonotonicHull : vector<Point<T>> {
     bool violates(const auto &a, const auto &b, const auto &c) {
         auto cp = cross(a, b, c);
         if constexpr (sign < 0) cp = -cp;
@@ -139,8 +139,8 @@ struct MonotonicHull : deque<Point<T>> {
     }
 
     void add(const auto &p) {
-        while (this->size() > 1 && violates((*this)[1], (*this)[0], p)) this->pop_front();
-        this->emplace_front(p);
+        while (this->size() > 1 && violates((*this)[this->size() - 2], this->back(), p)) this->pop_back();
+        this->emplace_back(p);
     }
 
     T query(const auto &p)  {
@@ -148,19 +148,19 @@ struct MonotonicHull : deque<Point<T>> {
             return cross(p, (*this)[i]);
         };
 
-        int l = 0, r = this->size(), m;
+        int l = -1, r = this->size() - 1, m;
         while (l + 1 < r) {
             m = l + (r - l) / 2;
 
             if constexpr (sign > 0) {
-                if (f(m) >= f(m - 1)) l = m;
-                else r = m;
+                if (f(m) >= f(m + 1)) r = m;
+                else l = m;
             } else {
-                if (f(m) <= f(m - 1)) l = m;
-                else r = m;
+                if (f(m) <= f(m + 1)) r = m;
+                else l = m;
             }
         }
-        return f(l);
+        return f(r);
     }
 };
 
@@ -212,7 +212,7 @@ int main() {
 
         auto check_edges = [&](const auto &hull) {
             for (int i = 1; i < hull.size(); i++) {
-                auto a = hull[i - 1], b = hull[i];
+                auto a = hull[i], b = hull[i - 1];
                 if (a.y >= b.y && check(a - b)) return true;
             }
             return false;

@@ -125,7 +125,17 @@ T cross(const Point<T> &a, const Point<T> &b, const Point<T> &c) {
 }
 
 template <typename T, int sign = -1, bool collinear = false>
-struct MonotonicHull : deque<Point<T>> {
+struct MonotonicHull : vector<Point<T>> {
+    int head = 0;
+
+    int size() const {
+        return vector<Point<T>>::size() - head;
+    }
+
+    auto & operator[](int i) {
+        return vector<Point<T>>::operator[](head + i);
+    }
+
     bool violates(const auto &a, const auto &b, const auto &c) {
         auto cp = cross(a, b, c);
         if constexpr (sign < 0) cp = -cp;
@@ -133,18 +143,19 @@ struct MonotonicHull : deque<Point<T>> {
     }
 
     void add(const auto &p) {
-        while (this->size() > 1 && violates((*this)[1], (*this)[0], p)) this->pop_front();
-        this->emplace_front(p);
-    }
-
-    void update(const auto &p) {
-        while (!this->empty() && this->back().y >= p.y) this->pop_back();
-        while (this->size() > 1 && violates(p, this->back(), (*this)[this->size() - 2])) this->pop_back();
+        while (this->size() > 1 && violates((*this)[this->size() - 2], this->back(), p)) this->pop_back();
         this->emplace_back(p);
     }
 
+    void update(const auto &p) {
+        while (this->size() && (*this)[0].y >= p.y) head++;
+        while (this->size() > 1 && violates(p, (*this)[0], (*this)[1])) head++;
+        head--;
+        (*this)[0] = p;
+    }
+
     auto query() {
-        return (*this)[this->size() - 2];
+        return (*this)[1];
     }
 };
 
