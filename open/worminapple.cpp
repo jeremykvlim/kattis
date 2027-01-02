@@ -354,14 +354,14 @@ int main() {
     int q;
     cin >> q;
 
-    ConvexHull3D convex_hull(points);
+    ConvexHull3D hull(points);
     while (q--) {
         Point3D<double> p;
         cin >> p.x >> p.y >> p.z;
 
         auto d = 1e20;
-        for (int f : convex_hull.valid_faces) {
-            auto [a, b, c] = convex_hull.face_vertices(f);
+        for (int f : hull.valid_faces) {
+            auto [a, b, c] = hull.face_vertices(f);
 
             auto orthonormal_basis = [&]() -> array<Point3D<double>, 3> {
                 auto normal = cross(points[a], points[b], points[c]), u = points[b] - points[a];

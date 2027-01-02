@@ -125,35 +125,45 @@ T cross(const Point<T> &a, const Point<T> &b, const Point<T> &c) {
 }
 
 template <typename T>
-vector<pair<Point<T>, int>> monotone_chain(vector<pair<Point<T>, int>> points, bool collinear = false) {
-    sort(points.begin(), points.end());
-    points.erase(unique(points.begin(), points.end(), [&](auto &p1, auto &p2) { return p1.first == p2.first; }), points.end());
+struct ConvexHull : vector<Point<T>> {
+    ConvexHull(vector<Point<T>> points, bool collinear = false) {
+        sort(points.begin(), points.end());
+        points.erase(unique(points.begin(), points.end()), points.end());
 
-    if (points.size() < 3) return points;
+        if (points.size() < 3) {
+            this->swap(points);
+            return;
+        }
 
-    vector<pair<Point<T>, int>> convex_hull;
+        auto clockwise = [&](auto p) {
+            T cross_product = cross((*this)[this->size() - 2], this->back(), p);
+            return collinear ? cross_product <= 0 : cross_product < 0;
+        };
 
-    auto clockwise = [&](auto p) {
-        T cross_product = cross(convex_hull[convex_hull.size() - 2].first, convex_hull.back().first, p.first);
-        return collinear ? cross_product <= 0 : cross_product < 0;
-    };
+        for (auto p : points) {
+            while (this->size() > 1 && clockwise(p)) this->pop_back();
+            this->emplace_back(p);
+        }
 
-    for (auto p : points) {
-        while (convex_hull.size() > 1 && clockwise(p)) convex_hull.pop_back();
-        convex_hull.emplace_back(p);
+        int s = this->size();
+        points.pop_back();
+        reverse(points.begin(), points.end());
+        for (auto p : points) {
+            while (this->size() > s && clockwise(p)) this->pop_back();
+            this->emplace_back(p);
+        }
+
+        this->pop_back();
     }
 
-    int s = convex_hull.size();
-    points.pop_back();
-    reverse(points.begin(), points.end());
-    for (auto p : points) {
-        while (convex_hull.size() > s && clockwise(p)) convex_hull.pop_back();
-        convex_hull.emplace_back(p);
+    int size() const {
+        return vector<Point<T>>::size();
     }
 
-    convex_hull.pop_back();
-    return convex_hull;
-}
+    auto & operator[](int i) {
+        return vector<Point<T>>::operator[]((i + size()) % size());
+    }
+};
 
 int duval(const vector<int> &s) {
     int n = s.size();
@@ -180,19 +190,20 @@ int main() {
     int n;
     cin >> n;
 
-    vector<pair<Point<long long>, int>> points(n);
+    vector<Point<long long>> points(n);
+    vector<pair<Point<long long>, int>> sorted(n);
     for (int i = 0; i < n; i++) {
-        auto &[x, y] = points[i].first;
-        cin >> x >> y;
+        cin >> points[i].x >> points[i].y;
 
-        points[i].second = i;
+        sorted[i] = {points[i], i};
     }
+    sort(sorted.begin(), sorted.end());
 
-    auto convex_hull = monotone_chain(points, true);
-    int k = convex_hull.size();
+    ConvexHull hull(points, true);
+    int k = hull.size();
     cout << k << "\n";
 
     vector<int> indices(k);
-    for (int i = 0; i < k; i++) indices[i] = convex_hull[i].second;
+    for (int i = 0; i < k; i++) indices[i] = lower_bound(sorted.begin(), sorted.end(), pair{hull[i], 0})->second;
     for (int i = 0, l = duval(indices); i < k; i++) cout << indices[(l + i) % k] + 1 << " ";
 }

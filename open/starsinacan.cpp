@@ -544,9 +544,9 @@ int main() {
 
     auto volume = 1e20;
     vector<Point<double>> projections(n);
-    ConvexHull3D convex_hull(points);
-    for (int f : convex_hull.valid_faces) {
-        auto [a, b, c] = convex_hull.face_vertices(f);
+    ConvexHull3D hull(points);
+    for (int f : hull.valid_faces) {
+        auto [a, b, c] = hull.face_vertices(f);
 
         auto orthonormal_basis = [&]() -> array<Point3D<double>, 3> {
             auto normal = cross(points[a], points[b], points[c]), u = points[b] - points[a];

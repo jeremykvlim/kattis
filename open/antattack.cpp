@@ -137,58 +137,63 @@ auto euclidean_dist(const Point<T> &a, const Point<T> &b = {0, 0}) {
 }
 
 template <typename T>
-vector<Point<T>> monotone_chain(vector<Point<T>> points, bool collinear = false) {
-    sort(points.begin(), points.end());
-    points.erase(unique(points.begin(), points.end()), points.end());
+struct ConvexHull : vector<Point<T>> {
+    ConvexHull(vector<Point<T>> points, bool collinear = false) {
+        sort(points.begin(), points.end());
+        points.erase(unique(points.begin(), points.end()), points.end());
 
-    if (points.size() < 3) return points;
+        if (points.size() < 3) {
+            this->swap(points);
+            return;
+        }
 
-    vector<Point<T>> convex_hull;
+        auto clockwise = [&](auto p) {
+            T cross_product = cross((*this)[this->size() - 2], this->back(), p);
+            return collinear ? cross_product <= 0 : cross_product < 0;
+        };
 
-    auto clockwise = [&](auto p) {
-        T cross_product = cross(convex_hull[convex_hull.size() - 2], convex_hull.back(), p);
-        return collinear ? cross_product <= 0 : cross_product < 0;
-    };
+        for (auto p : points) {
+            while (this->size() > 1 && clockwise(p)) this->pop_back();
+            this->emplace_back(p);
+        }
 
-    for (auto p : points) {
-        while (convex_hull.size() > 1 && clockwise(p)) convex_hull.pop_back();
-        convex_hull.emplace_back(p);
+        int s = this->size();
+        points.pop_back();
+        reverse(points.begin(), points.end());
+        for (auto p : points) {
+            while (this->size() > s && clockwise(p)) this->pop_back();
+            this->emplace_back(p);
+        }
+
+        this->pop_back();
     }
 
-    int s = convex_hull.size();
-    points.pop_back();
-    reverse(points.begin(), points.end());
-    for (auto p : points) {
-        while (convex_hull.size() > s && clockwise(p)) convex_hull.pop_back();
-        convex_hull.emplace_back(p);
+    int size() const {
+        return vector<Point<T>>::size();
     }
 
-    convex_hull.pop_back();
-    return convex_hull;
-}
+    auto & operator[](int i) {
+        return vector<Point<T>>::operator[]((i + size()) % size());
+    }
+};
 
 template <typename T>
 pair<T, array<T, 4>> minimum_bounding_rectangle(vector<Point<T>> &points) {
     T area = numeric_limits<T>::infinity();
     array<T, 4> rectangle;
 
-    auto convex_hull = monotone_chain(points);
-    int n = convex_hull.size();
-    auto next = [&](int i) {
-        return (i + 1) % n;
-    };
-
-    T xl = numeric_limits<T>::infinity(), xr = numeric_limits<T>::lowest(),
-      yd = numeric_limits<T>::infinity(), yu = numeric_limits<T>::lowest();
+    ConvexHull hull(points);
+    int n = hull.size();
+    T xl = numeric_limits<T>::infinity(), xr = numeric_limits<T>::lowest(), yd = numeric_limits<T>::infinity(), yu = numeric_limits<T>::lowest();
     for (int i = 0, l = -1, r = -1, d = -1, u = -1; i < n; i++) {
-        auto v = convex_hull[next(i)] - convex_hull[i];
+        auto v = hull[i + 1] - hull[i];
         auto len = euclidean_dist(v);
         v /= len;
 
         auto w = ~v;
         if (!i) {
             for (int j = 0; j < n; j++) {
-                auto x = dot(convex_hull[j], v), y = dot(convex_hull[j], w);
+                auto x = dot(hull[j], v), y = dot(hull[j], w);
                 if (xl > x) {
                     xl = x;
                     l = j;
@@ -207,14 +212,14 @@ pair<T, array<T, 4>> minimum_bounding_rectangle(vector<Point<T>> &points) {
                 }
             }
         } else {
-            while (dot(convex_hull[l], v) > dot(convex_hull[next(l)], v)) l = next(l);
-            while (dot(convex_hull[r], v) < dot(convex_hull[next(r)], v)) r = next(r);
-            while (dot(convex_hull[d], w) > dot(convex_hull[next(d)], w)) d = next(d);
-            while (dot(convex_hull[u], w) < dot(convex_hull[next(u)], w)) u = next(u);
-            xl = dot(convex_hull[l], v);
-            xr = dot(convex_hull[r], v);
-            yd = dot(convex_hull[d], w);
-            yu = dot(convex_hull[u], w);
+            while (dot(hull[l], v) > dot(hull[l + 1], v)) l++;
+            while (dot(hull[r], v) < dot(hull[r + 1], v)) r++;
+            while (dot(hull[d], w) > dot(hull[d + 1], w)) d++;
+            while (dot(hull[u], w) < dot(hull[u + 1], w)) u++;
+            xl = dot(hull[l], v);
+            xr = dot(hull[r], v);
+            yd = dot(hull[d], w);
+            yu = dot(hull[u], w);
         }
 
         auto a = (xr - xl) * (yu - yd);

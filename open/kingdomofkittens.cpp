@@ -120,23 +120,8 @@ struct Point {
 };
 
 template <typename T>
-T dot(const Point<T> &a, const Point<T> &b) {
-    return (a.x * b.x) + (a.y * b.y);
-}
-
-template <typename T>
 T cross(const Point<T> &a, const Point<T> &b) {
     return (a.x * b.y) - (a.y * b.x);
-}
-
-template <typename T>
-bool collinear(const Point<T> &a, const Point<T> &b) {
-    return !cross(a, b);
-}
-
-template <typename T>
-bool between(const Point<T> &c, const Point<T> &a, const Point<T> &b) {
-    return collinear(a - b, a - c) && dot(a - c, b - c) < 0;
 }
 
 template <typename T>
@@ -145,35 +130,45 @@ T cross(const Point<T> &a, const Point<T> &b, const Point<T> &c) {
 }
 
 template <typename T>
-vector<Point<T>> monotone_chain(vector<Point<T>> points, bool collinear = false) {
-    sort(points.begin(), points.end());
-    points.erase(unique(points.begin(), points.end()), points.end());
+struct ConvexHull : vector<Point<T>> {
+    ConvexHull(vector<Point<T>> points, bool collinear = false) {
+        sort(points.begin(), points.end());
+        points.erase(unique(points.begin(), points.end()), points.end());
 
-    if (points.size() < 3) return points;
+        if (points.size() < 3) {
+            this->swap(points);
+            return;
+        }
 
-    vector<Point<T>> convex_hull;
+        auto clockwise = [&](auto p) {
+            T cross_product = cross((*this)[this->size() - 2], this->back(), p);
+            return collinear ? cross_product <= 0 : cross_product < 0;
+        };
 
-    auto clockwise = [&](auto p) {
-        T cross_product = cross(convex_hull[convex_hull.size() - 2], convex_hull.back(), p);
-        return collinear ? cross_product <= 0 : cross_product < 0;
-    };
+        for (auto p : points) {
+            while (this->size() > 1 && clockwise(p)) this->pop_back();
+            this->emplace_back(p);
+        }
 
-    for (auto p : points) {
-        while (convex_hull.size() > 1 && clockwise(p)) convex_hull.pop_back();
-        convex_hull.emplace_back(p);
+        int s = this->size();
+        points.pop_back();
+        reverse(points.begin(), points.end());
+        for (auto p : points) {
+            while (this->size() > s && clockwise(p)) this->pop_back();
+            this->emplace_back(p);
+        }
+
+        this->pop_back();
     }
 
-    int s = convex_hull.size();
-    points.pop_back();
-    reverse(points.begin(), points.end());
-    for (auto p : points) {
-        while (convex_hull.size() > s && clockwise(p)) convex_hull.pop_back();
-        convex_hull.emplace_back(p);
+    int size() const {
+        return vector<Point<T>>::size();
     }
 
-    convex_hull.pop_back();
-    return convex_hull;
-}
+    auto & operator[](int i) {
+        return vector<Point<T>>::operator[]((i + size()) % size());
+    }
+};
 
 int main() {
     ios::sync_with_stdio(false);
@@ -183,79 +178,37 @@ int main() {
     while (cin >> n && n) {
         vector<Point<long long>> points(n);
         for (auto &[x, y] : points) cin >> x >> y;
+        sort(points.begin(), points.end());
+        points.erase(unique(points.begin(), points.end()), points.end());
 
-        auto convex_hull = monotone_chain(points, true);
-        int size = convex_hull.size();
+        ConvexHull hull(points);
+        vector<int> corners;
+        for (int i = 0; i <= 2 * hull.size(); i++)
+            if (cross(hull[i - 1], hull[i], hull[i + 1])) corners.emplace_back(i);
 
-        if (size <= 2) {
-            cout << "YES\n";
-            continue;
-        }
-
-        auto next = [&](int i) {
-            return (i + 1) % size;
+        auto bare = [&](int i) {
+            return corners[i + 1] - corners[i] == 1;
         };
 
-        auto forms_hull = [&]() {
-            auto vertex_or_on_side = [&](Point<long long> c) {
-                for (int i = 0; i < size; i++) {
-                    auto a = convex_hull[i], b = convex_hull[next(i)];
-                    if (a == c || b == c || between(c, a, b)) return true;
+        auto meet = [&](int i, int j) {
+            if (j > i + 2 || j == i + 2 && !bare(i + 1)) return false;
+            return cross(hull[corners[i + 1]] - hull[corners[i]], hull[corners[j + 1]] - hull[corners[j]]) > 0;
+        };
+
+        auto valid = [&]() {
+            if (corners.empty()) return true;
+            if (hull.size() < points.size()) return false;
+
+            int size = corners.size() / 2;
+            for (int i = 0; i < size; i++)
+                for (int j = i + 1; j <= i + 2; j++) {
+                    if (!meet(i, j)) continue;
+                    if (j + 3 == i + size && bare(j + 1) && bare(j + 2)) return true;
+                    for (int k = j + 1; k <= j + 2 && k < i + size; k++)
+                        if (meet(j, k) && meet(k, i + size)) return true;
                 }
-
-                return false;
-            };
-
-            return all_of(points.begin(), points.end(), [&](auto c) { return vertex_or_on_side(c); });
-        };
-
-        if (size > 6 || !forms_hull()) {
-            cout << "NO\n";
-            continue;
-        }
-
-        vector<bool> on_side(size, false);
-        for (int i = 0; i < size; i++) {
-            auto a = convex_hull[i], b = convex_hull[next(i)];
-            for (auto c : points)
-                if (a != c && b != c && between(c, a, b)) on_side[i] = true;
-        }
-
-        auto valid = [&](int i, int j) -> bool {
-            auto cross_product = cross(convex_hull[next(i)] - convex_hull[i], convex_hull[next(j)] - convex_hull[j]);
-            if (cross_product == 0) return false;
-            if (cross_product < 0) swap(i, j);
-
-            for (int k = next(i); k != j; k = next(k))
-                if (on_side[k] || next(k) != j) return false;
-
-            int count = 0;
-            for (int k = next(j); k != i; k = next(k)) count++;
-            if (count <= 1) return true;
-            if (count >= 4) return false;
-
-            if (count == 2) {
-                if (on_side[next(j)] && (on_side[next(j + 1)] || cross(convex_hull[next(j + 1)] - convex_hull[next(j)], convex_hull[next(i)] - convex_hull[i]) <= 0) ||
-                    on_side[next(j + 1)] && cross(convex_hull[next(j)] - convex_hull[j], convex_hull[next(j + 2)] - convex_hull[next(j + 1)]) <= 0) return false;
-
-                return true;
-            }
-
-            if (on_side[next(j)] || on_side[next(j + 2)]) return false;
-            if (cross(convex_hull[next(j)] - convex_hull[j], convex_hull[next(j + 2)] - convex_hull[next(j + 1)]) > 0 &&
-                cross(convex_hull[next(j + 2)] - convex_hull[next(j + 1)], convex_hull[next(i)] - convex_hull[i]) > 0)
-                return true;
             return false;
         };
-
-        for (int i = 0; i < size; i++)
-            for (int j = i + 1; j < size; j++)
-                if (valid(i, j)) {
-                    cout << "YES\n";
-                    goto next;
-                }
-
-        cout << "NO\n";
-        next:;
+        cout << (valid() ? "YES\n" : "NO\n");
     }
 }

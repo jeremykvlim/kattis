@@ -661,35 +661,45 @@ vector<Point<T>> minkowski_sum(vector<Point<T>> P, vector<Point<T>> Q) {
 }
 
 template <typename T>
-vector<Point<T>> monotone_chain(vector<Point<T>> points, bool collinear = false) {
-    sort(points.begin(), points.end());
-    points.erase(unique(points.begin(), points.end()), points.end());
+struct ConvexHull : vector<Point<T>> {
+    ConvexHull(vector<Point<T>> points, bool collinear = false) {
+        sort(points.begin(), points.end());
+        points.erase(unique(points.begin(), points.end()), points.end());
 
-    if (points.size() < 3) return points;
+        if (points.size() < 3) {
+            this->swap(points);
+            return;
+        }
 
-    vector<Point<T>> convex_hull;
+        auto clockwise = [&](auto p) {
+            T cross_product = cross((*this)[this->size() - 2], this->back(), p);
+            return collinear ? cross_product <= 0 : cross_product < 0;
+        };
 
-    auto clockwise = [&](auto p) {
-        T cross_product = cross(convex_hull[convex_hull.size() - 2], convex_hull.back(), p);
-        return collinear ? cross_product <= 0 : cross_product < 0;
-    };
+        for (auto p : points) {
+            while (this->size() > 1 && clockwise(p)) this->pop_back();
+            this->emplace_back(p);
+        }
 
-    for (auto p : points) {
-        while (convex_hull.size() > 1 && clockwise(p)) convex_hull.pop_back();
-        convex_hull.emplace_back(p);
+        int s = this->size();
+        points.pop_back();
+        reverse(points.begin(), points.end());
+        for (auto p : points) {
+            while (this->size() > s && clockwise(p)) this->pop_back();
+            this->emplace_back(p);
+        }
+
+        this->pop_back();
     }
 
-    int s = convex_hull.size();
-    points.pop_back();
-    reverse(points.begin(), points.end());
-    for (auto p : points) {
-        while (convex_hull.size() > s && clockwise(p)) convex_hull.pop_back();
-        convex_hull.emplace_back(p);
+    int size() const {
+        return vector<Point<T>>::size();
     }
 
-    convex_hull.pop_back();
-    return convex_hull;
-}
+    auto & operator[](int i) {
+        return vector<Point<T>>::operator[]((i + size()) % size());
+    }
+};
 
 template <typename T>
 struct Line {
@@ -781,7 +791,7 @@ int main() {
 
     vector<long long> c(n), yl(n), yr(n);
     vector<Point<long long>> o(n);
-    vector<vector<Point<long long>>> convex_hulls(n);
+    vector<vector<Point<long long>>> hulls(n);
     for (int i = 0; i < n; i++) {
         int k;
         cin >> k >> c[i] >> o[i].x >> o[i].y;
@@ -791,10 +801,10 @@ int main() {
         v.emplace_back(0, 0);
 
         c[i] /= 2;
-        convex_hulls[i] = monotone_chain(v);
+        hulls[i] = ConvexHull(v, true);
 
-        yl[i] = yr[i] = convex_hulls[i][0].y;
-        for (auto p : convex_hulls[i]) {
+        yl[i] = yr[i] = hulls[i][0].y;
+        for (auto p : hulls[i]) {
             yl[i] = min(yl[i], p.y);
             yr[i] = max(yr[i], p.y);
         }
@@ -811,8 +821,8 @@ int main() {
     }
 
     auto s = [&](int i, auto f) {
-        vector<Point<__int128>> S(convex_hulls[i].size());
-        for (int j = 0; j < convex_hulls[i].size(); j++) S[j] = o[i] + convex_hulls[i][j] * f;
+        vector<Point<__int128>> S(hulls[i].size());
+        for (int j = 0; j < hulls[i].size(); j++) S[j] = o[i] + hulls[i][j] * f;
         return S;
     };
 
@@ -832,7 +842,7 @@ int main() {
         time[search(h)].emplace_back(i, n + 1);
 
         for (int j = i + 1; j < n; j++) {
-            auto P = convex_hulls[i], Q = convex_hulls[j];
+            auto P = hulls[i], Q = hulls[j];
             for (auto &p : Q) p *= -1;
             auto diff = minkowski_sum(P, Q);
 

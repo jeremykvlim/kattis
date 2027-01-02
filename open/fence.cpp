@@ -132,35 +132,45 @@ auto euclidean_dist(const Point<T> &a, const Point<T> &b = {0, 0}) {
 }
 
 template <typename T>
-vector<Point<T>> monotone_chain(vector<Point<T>> points, bool collinear = false) {
-    sort(points.begin(), points.end());
-    points.erase(unique(points.begin(), points.end()), points.end());
+struct ConvexHull : vector<Point<T>> {
+    ConvexHull(vector<Point<T>> points, bool collinear = false) {
+        sort(points.begin(), points.end());
+        points.erase(unique(points.begin(), points.end()), points.end());
 
-    if (points.size() < 3) return points;
+        if (points.size() < 3) {
+            this->swap(points);
+            return;
+        }
 
-    vector<Point<T>> convex_hull;
+        auto clockwise = [&](auto p) {
+            T cross_product = cross((*this)[this->size() - 2], this->back(), p);
+            return collinear ? cross_product <= 0 : cross_product < 0;
+        };
 
-    auto clockwise = [&](auto p) {
-        T cross_product = cross(convex_hull[convex_hull.size() - 2], convex_hull.back(), p);
-        return collinear ? cross_product <= 0 : cross_product < 0;
-    };
+        for (auto p : points) {
+            while (this->size() > 1 && clockwise(p)) this->pop_back();
+            this->emplace_back(p);
+        }
 
-    for (auto p : points) {
-        while (convex_hull.size() > 1 && clockwise(p)) convex_hull.pop_back();
-        convex_hull.emplace_back(p);
+        int s = this->size();
+        points.pop_back();
+        reverse(points.begin(), points.end());
+        for (auto p : points) {
+            while (this->size() > s && clockwise(p)) this->pop_back();
+            this->emplace_back(p);
+        }
+
+        this->pop_back();
     }
 
-    int s = convex_hull.size();
-    points.pop_back();
-    reverse(points.begin(), points.end());
-    for (auto p : points) {
-        while (convex_hull.size() > s && clockwise(p)) convex_hull.pop_back();
-        convex_hull.emplace_back(p);
+    int size() const {
+        return vector<Point<T>>::size();
     }
 
-    convex_hull.pop_back();
-    return convex_hull;
-}
+    auto & operator[](int i) {
+        return vector<Point<T>>::operator[]((i + size()) % size());
+    }
+};
 
 int main() {
     ios::sync_with_stdio(false);
@@ -196,9 +206,9 @@ int main() {
             for (int i = 0; i < n; i++)
                 if ((m2 >> i) & 1) valid.emplace_back(points[i]);
 
-            auto convex_hull = monotone_chain(valid);
+            ConvexHull hull(valid);
             auto perimeter = 0.;
-            for (int i = 0; i < convex_hull.size(); i++) perimeter += euclidean_dist(convex_hull[i], convex_hull[(i + 1) % convex_hull.size()]);
+            for (int i = 0; i < hull.size(); i++) perimeter += euclidean_dist(hull[i], hull[i + 1]);
             if (len_masks[m1] >= perimeter) value = val_masks[m1];
         }
         cout << "The lost value is " << value << ".\n";

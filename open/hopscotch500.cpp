@@ -188,13 +188,18 @@ int main() {
         }
 
     MonotonicHull<long long, 1, true> hull;
+    auto add = [&](long long i, long long d) {
+        Point<long long> p{-2 * i, d + i * i};
+        if (hull.empty() || hull.back().x != p.x || hull.back().y > p.y) hull.add(p);
+    };
+
     vector<vector<long long>> dp(n, vector<long long>(n, 0));
     for (int v = 2; v <= k; v++) {
         hull.clear();
-        for (auto [i, j] : rows[v - 1]) hull.add(Point<long long>{-2 * i, dp[i][j] + (long long) i * i});
+        for (auto [i, j] : rows[v - 1]) add(i, dp[i][j]);
         for (auto [i, j] : rows[v]) dp[i][j] = (long long) i * i + hull.query(i);
         hull.clear();
-        for (auto [i, j] : cols[v - 1]) hull.add(Point<long long>{-2 * j, dp[i][j] + (long long) j * j});
+        for (auto [i, j] : cols[v - 1]) add(j, dp[i][j]);
         for (auto [i, j] : cols[v]) dp[i][j] = min(dp[i][j], hull.query(j) + (long long) j * j);
     }
 

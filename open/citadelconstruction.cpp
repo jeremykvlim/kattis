@@ -130,35 +130,45 @@ T cross(const Point<T> &a, const Point<T> &b, const Point<T> &c) {
 }
 
 template <typename T>
-vector<Point<T>> monotone_chain(vector<Point<T>> points, bool collinear = false) {
-    sort(points.begin(), points.end());
-    points.erase(unique(points.begin(), points.end()), points.end());
+struct ConvexHull : vector<Point<T>> {
+    ConvexHull(vector<Point<T>> points, bool collinear = false) {
+        sort(points.begin(), points.end());
+        points.erase(unique(points.begin(), points.end()), points.end());
 
-    if (points.size() < 3) return points;
+        if (points.size() < 3) {
+            this->swap(points);
+            return;
+        }
 
-    vector<Point<T>> convex_hull;
+        auto clockwise = [&](auto p) {
+            T cross_product = cross((*this)[this->size() - 2], this->back(), p);
+            return collinear ? cross_product <= 0 : cross_product < 0;
+        };
 
-    auto clockwise = [&](auto p) {
-        T cross_product = cross(convex_hull[convex_hull.size() - 2], convex_hull.back(), p);
-        return collinear ? cross_product <= 0 : cross_product < 0;
-    };
+        for (auto p : points) {
+            while (this->size() > 1 && clockwise(p)) this->pop_back();
+            this->emplace_back(p);
+        }
 
-    for (auto p : points) {
-        while (convex_hull.size() > 1 && clockwise(p)) convex_hull.pop_back();
-        convex_hull.emplace_back(p);
+        int s = this->size();
+        points.pop_back();
+        reverse(points.begin(), points.end());
+        for (auto p : points) {
+            while (this->size() > s && clockwise(p)) this->pop_back();
+            this->emplace_back(p);
+        }
+
+        this->pop_back();
     }
 
-    int s = convex_hull.size();
-    points.pop_back();
-    reverse(points.begin(), points.end());
-    for (auto p : points) {
-        while (convex_hull.size() > s && clockwise(p)) convex_hull.pop_back();
-        convex_hull.emplace_back(p);
+    int size() const {
+        return vector<Point<T>>::size();
     }
 
-    convex_hull.pop_back();
-    return convex_hull;
-}
+    auto & operator[](int i) {
+        return vector<Point<T>>::operator[]((i + size()) % size());
+    }
+};
 
 int main() {
     ios::sync_with_stdio(false);
@@ -174,27 +184,14 @@ int main() {
         vector<Point<int>> points(n);
         for (auto &[x, y] : points) cin >> x >> y;
 
-        auto convex_hull = monotone_chain(points);
-
-        int size = convex_hull.size();
-        auto next = [&](int i) {
-            return (i + 1) % size;
-        };
-
-        int area = 0;
-        for (int s = 0; s < size; s++)
-            for (int i = 0, j = s, k = 0, l = s; i < size; i++, j = next(j)) {
-                while (k != j && abs(cross(convex_hull[next(k)] - convex_hull[i], convex_hull[j] - convex_hull[i]))
-                              >= abs(cross(convex_hull[k] - convex_hull[i], convex_hull[j] - convex_hull[i])))
-                    k = next(k);
-
-                while (l != i && abs(cross(convex_hull[next(l)] - convex_hull[j], convex_hull[i] - convex_hull[j]))
-                              >= abs(cross(convex_hull[l] - convex_hull[j], convex_hull[i] - convex_hull[j])))
-                    l = next(l);
-
-                area = max(area, abs(cross(convex_hull[k] - convex_hull[i], convex_hull[j] - convex_hull[i])) + abs(cross(convex_hull[l] - convex_hull[j], convex_hull[i] - convex_hull[j])));
+        ConvexHull hull(points);
+        int m = hull.size(), area = 0;
+        for (int s = 0; s < m; s++)
+            for (int i = 0, j = s, k = 0, l = s; i < m; i++, j++) {
+                for (; k != j && abs(cross(hull[k + 1] - hull[i], hull[j] - hull[i])) >= abs(cross(hull[k] - hull[i], hull[j] - hull[i])); k++);
+                for (; l != i + m && abs(cross(hull[l + 1] - hull[j], hull[i] - hull[j])) >= abs(cross(hull[l] - hull[j], hull[i] - hull[j])); l++);
+                area = max(area, abs(cross(hull[k] - hull[i], hull[j] - hull[i])) + abs(cross(hull[l] - hull[j], hull[i] - hull[j])));
             }
-
         cout << area / 2 << (area & 1 ? ".5\n" : "\n");
     }
 }

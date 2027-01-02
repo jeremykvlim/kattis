@@ -165,35 +165,45 @@ pair<bool, bool> point_in_polygon(const vector<Point<T>> &polygon, const Point<T
 }
 
 template <typename T>
-vector<Point<T>> monotone_chain(vector<Point<T>> points, bool collinear = false) {
-    sort(points.begin(), points.end());
-    points.erase(unique(points.begin(), points.end()), points.end());
+struct ConvexHull : vector<Point<T>> {
+    ConvexHull(vector<Point<T>> points, bool collinear = false) {
+        sort(points.begin(), points.end());
+        points.erase(unique(points.begin(), points.end()), points.end());
 
-    if (points.size() < 3) return points;
+        if (points.size() < 3) {
+            this->swap(points);
+            return;
+        }
 
-    vector<Point<T>> convex_hull;
+        auto clockwise = [&](auto p) {
+            T cross_product = cross((*this)[this->size() - 2], this->back(), p);
+            return collinear ? cross_product <= 0 : cross_product < 0;
+        };
 
-    auto clockwise = [&](auto p) {
-        T cross_product = cross(convex_hull[convex_hull.size() - 2], convex_hull.back(), p);
-        return collinear ? cross_product <= 0 : cross_product < 0;
-    };
+        for (auto p : points) {
+            while (this->size() > 1 && clockwise(p)) this->pop_back();
+            this->emplace_back(p);
+        }
 
-    for (auto p : points) {
-        while (convex_hull.size() > 1 && clockwise(p)) convex_hull.pop_back();
-        convex_hull.emplace_back(p);
+        int s = this->size();
+        points.pop_back();
+        reverse(points.begin(), points.end());
+        for (auto p : points) {
+            while (this->size() > s && clockwise(p)) this->pop_back();
+            this->emplace_back(p);
+        }
+
+        this->pop_back();
     }
 
-    int s = convex_hull.size();
-    points.pop_back();
-    reverse(points.begin(), points.end());
-    for (auto p : points) {
-        while (convex_hull.size() > s && clockwise(p)) convex_hull.pop_back();
-        convex_hull.emplace_back(p);
+    int size() const {
+        return vector<Point<T>>::size();
     }
 
-    convex_hull.pop_back();
-    return convex_hull;
-}
+    auto & operator[](int i) {
+        return vector<Point<T>>::operator[]((i + size()) % size());
+    }
+};
 
 int main() {
     ios::sync_with_stdio(false);
@@ -222,13 +232,13 @@ int main() {
             for (auto p : full)
                 if (point_in_polygon({track[i], track[j], track[k]}, p).first) points.emplace_back(p);
 
-            auto convex_hull = monotone_chain(points);
-            rotate(convex_hull.begin(), find(convex_hull.begin(), convex_hull.end(), track[k]), convex_hull.end());
-            if (convex_hull.size() > 2 && convex_hull[1] == track[i]) reverse(convex_hull.begin() + 1, convex_hull.end());
-            if (find_first_of(track.begin(), track.end(), convex_hull.begin() + 1, convex_hull.end() - 1) != track.end()) continue;
+            ConvexHull hull(points);
+            rotate(hull.begin(), find(hull.begin(), hull.end(), track[k]), hull.end());
+            if (hull.size() > 2 && hull[1] == track[i]) reverse(hull.begin() + 1, hull.end());
+            if (find_first_of(track.begin(), track.end(), hull.begin() + 1, hull.end() - 1) != track.end()) continue;
 
             track.erase(track.begin() + j);
-            track.insert(track.begin() + j, convex_hull.begin() + 1, convex_hull.end() - 1);
+            track.insert(track.begin() + j, hull.begin() + 1, hull.end() - 1);
             break;
         }
         if (i == size) break;
